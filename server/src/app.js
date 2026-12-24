@@ -1,0 +1,16 @@
+import express from 'express';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { requireAuth } from './middleware/requireAuth.js';
+import { authRoutes } from './routes/authRoutes.js';
+import { projectRoutes } from './routes/projectRoutes.js';
+
+// Builds the app without connecting or listening, so tests can import it.
+export const app = express();
+
+app.use(express.json());
+
+app.use('/api/auth', authRoutes);
+app.use('/api/projects', requireAuth, projectRoutes);
+
+app.use(notFoundHandler);
+app.use(errorHandler); // must be last
