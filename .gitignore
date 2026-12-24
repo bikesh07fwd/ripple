@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Secrets: only the example file is committed
+.env
+.env.*
+!.env.example
+
+# Build and test output
+dist/
+coverage/
+
+# Logs and OS files
+*.log
+.DS_Store
