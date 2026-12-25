@@ -1,16 +1,18 @@
 import { Background, Controls, MarkerType, ReactFlow, useNodesState } from '@xyflow/react';
 import '@xyflow/react/style.css';
+import { useState } from 'react';
 import { layoutGraph, NODE_HEIGHT, NODE_WIDTH } from '../utils/layoutGraph.js';
+import { DependencyLink } from './DependencyLink.jsx';
 import { ServiceNode } from './ServiceNode.jsx';
 
-// Defined outside the component, so React Flow gets the same object every render.
+// Defined outside the component, so React Flow gets the same objects every render.
 const nodeTypes = { service: ServiceNode };
+const edgeTypes = { dependency: DependencyLink };
 
 const LINK_COLOR = '#94a3b8';
 const FAILURE_COLOR = '#b91c1c';
 
-function createNodes(services, dependencies) {
-  const positions = layoutGraph(services, dependencies);
+function createNodes(services, positions) {
   return services.map((service) => ({
     id: service.id,
     type: 'service',
@@ -38,8 +40,9 @@ function getFailureLinks(results) {
  * changes our `key` after an edit, which creates a new graph with a new layout.
  */
 export function DependencyGraph({ services, dependencies, simulation, onSelectService }) {
+  const [layout] = useState(() => layoutGraph(services, dependencies));
   // React Flow's own hook: it stores positions and updates them while dragging.
-  const [nodes, , onNodesChange] = useNodesState(() => createNodes(services, dependencies));
+  const [nodes, , onNodesChange] = useNodesState(() => createNodes(services, layout.positions));
 
   const nodesWithStatus = nodes.map((node) => ({
     ...node,
@@ -50,6 +53,17 @@ export function DependencyGraph({ services, dependencies, simulation, onSelectSe
     },
   }));
 
+  // The bends were planned for the original positions, so a link stops using them
+  // when the user drags one of its two services.
+  const movedIds = new Set(
+    nodes
+      .filter(({ id, position }) => {
+        const original = layout.positions[id];
+        return position.x !== original.x || position.y !== original.y;
+      })
+      .map((node) => node.id),
+  );
+
   const failureLinks = simulation ? getFailureLinks(simulation.results) : new Set();
 
   const edges = dependencies.map(({ id, source, target, type }) => {
@@ -59,6 +73,8 @@ export function DependencyGraph({ services, dependencies, simulation, onSelectSe
       id,
       source,
       target,
+      type: 'dependency',
+      data: { bends: movedIds.has(source) || movedIds.has(target) ? [] : layout.bends[id] },
       markerEnd: { type: MarkerType.ArrowClosed, color },
       style: {
         stroke: color,
@@ -75,6 +91,7 @@ export function DependencyGraph({ services, dependencies, simulation, onSelectSe
         nodes={nodesWithStatus}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onNodeClick={(event, node) => onSelectService(node.id)}
         forceColorMode="light" // the default follows the computer, but our page is always light
