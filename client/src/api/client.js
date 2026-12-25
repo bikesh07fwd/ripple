@@ -31,9 +31,12 @@ async function request(method, path, body) {
   if (!data) throw new ApiError('Cannot reach the server. Is it running?');
 
   if (!response.ok) {
-    // A 401 for a request that sent a token means the token is no longer valid.
-    // AuthContext listens for this event and shows the login page.
-    if (response.status === 401 && token) window.dispatchEvent(new Event(SESSION_EXPIRED));
+    // A 401 means we are not logged in any more: the token expired, or the user
+    // logged out in another tab. AuthContext listens for this event and shows the
+    // login page. For /auth routes a 401 only means a wrong password.
+    if (response.status === 401 && !path.startsWith('/auth/')) {
+      window.dispatchEvent(new Event(SESSION_EXPIRED));
+    }
     throw new ApiError(data.error.message, data.error.details);
   }
   return data;
