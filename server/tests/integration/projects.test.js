@@ -75,6 +75,10 @@ describe('access control', () => {
     ['delete', '/services/SERVICE_ID'],
     ['post', '/dependencies'],
     ['delete', '/dependencies/LINK_ID'],
+    ['post', '/import/preview'],
+    ['post', '/import'],
+    ['get', '/services/SERVICE_ID/impact'],
+    ['get', '/risk-ranking'],
   ];
   let owner, project, web, db, link;
 
