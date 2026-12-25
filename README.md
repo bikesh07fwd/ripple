@@ -10,7 +10,8 @@ Small teams often don't know which services depend on each other until something
 
 - **Accounts:** register and log in. You can only see your own projects.
 - **Services and dependencies:** each service has an owner and a criticality. Each dependency is *hard* (cannot work without it) or *soft* (works, but worse).
-- **Import:** paste a `docker-compose.yml` and check a preview before anything is saved.
+- **Scan a folder:** pick a project on your computer and Ripple guesses its services and links from the libraries it uses.
+- **Import:** paste a `docker-compose.yml`. For both, you check a preview before anything is saved.
 - **Outage simulation:** click a service to see which others are down, degraded or unaffected, the owners affected, and the path the failure took.
 - **Risk ranking:** Ripple simulates every service failing and ranks them by how much each one breaks.
 
@@ -105,6 +106,17 @@ cd server
 node -e "import('mongodb-memory-server-core').then(m => m.MongoMemoryServer.create({ instance: { port: 27017 } })).then(() => console.log('MongoDB ready'))"
 ```
 
+## How the folder scan works
+
+The scan runs in the browser. The files are not uploaded: only the result is sent to the server, as compose text that you can edit first.
+
+1. It opens only `package.json`, `requirements.txt`, `pyproject.toml`, `.env.example` and compose files. It never opens `.env`, and it skips folders such as `node_modules`.
+2. If there is a compose file with `depends_on`, it is used as it is.
+3. If not, each folder with a list of libraries becomes a service. A library such as `mongoose`, or an address such as `redis://` in `.env.example`, adds the service that it connects to.
+4. If there is exactly one API, user interfaces are linked to it.
+
+The rules are in [detectServices.js](client/src/utils/detectServices.js).
+
 ## API
 
 All paths start with `/api`. Everything except `/auth` needs the header `Authorization: Bearer <token>`.
@@ -163,7 +175,9 @@ cd client && npm test
 ```
 
 - **Server (113 tests):** the impact engine, ranking and compose parser, plus every API route against a real MongoDB running in memory. Every project route is tested with another user's account and with no login.
-- **Client (10 tests):** old replies arriving late, changes made in another tab, expired logins, and links that avoid other boxes.
+- **Client (19 tests):** guessing services from a folder, old replies arriving late, changes made in another tab, expired logins, and links that avoid other boxes.
+
+The client tests also use the server's compose parser, so run `npm ci` in both folders first.
 
 The first server test run downloads MongoDB if it is not on your computer yet (882 MB on Windows).
 
@@ -218,6 +232,7 @@ A free Render service sleeps after 15 minutes without visitors, and the next vis
 ## Known limitations
 
 - **Imported links are a starting point, not proof.** `depends_on` describes the order in which services start. It does not prove that one service needs another while running, and it can miss links that do matter. Review every imported link: remove the ones that only matter at startup, correct hard or soft, and add what is missing. Imported services have the owner "unassigned" until you edit them.
+- **The folder scan is a guess.** It only knows Node.js and Python projects and a short list of common libraries. It cannot see an address that is only written in the code. It guesses databases as hard links and everything else as soft. It needs Chrome or Edge on a computer.
 - **Some compose files are rejected.** js-yaml 5, the YAML parser Ripple uses, is strict about indentation. It rejects the OpenTelemetry Demo file linked above with "Line 732: deficient indentation", because a closing `]` is level with its key. js-yaml 4 accepts that file. Indenting the bracket fixes it.
 - **Links can still cross boxes** when services depend on each other in a circle, or after you drag a box.
 - **The graph is small on a phone** until you zoom in. The results and ranking are readable.
