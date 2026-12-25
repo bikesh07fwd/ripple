@@ -80,6 +80,18 @@ describe('simulating an outage', () => {
     expect(screen.getByText('If a goes down')).toBeTruthy();
   });
 
+  it('shows the latest click when an older reply arrives last', async () => {
+    await openPage();
+
+    clickService('a');
+    clickService('b');
+    await reply('b');
+    await reply('a');
+
+    expect(screen.getByText('If b goes down')).toBeTruthy();
+    expect(screen.queryByText('If a goes down')).toBeNull();
+  });
+
   it('hides the error of an old click when a newer click worked', async () => {
     await openPage();
 
