@@ -10,6 +10,7 @@ import { RiskTable } from '../components/RiskTable.jsx';
 import { ServiceList } from '../components/ServiceList.jsx';
 import { SimulationPanel } from '../components/SimulationPanel.jsx';
 import { useAction } from '../hooks/useAction.js';
+import { hasSameServices } from '../utils/hasSameServices.js';
 
 export function ProjectPage() {
   const { projectId } = useParams();
@@ -45,7 +46,13 @@ export function ProjectPage() {
     latestRequest.current += 1;
     const thisRequest = latestRequest.current;
     const result = await api.get(`${projectUrl}/services/${serviceId}/impact`);
-    if (thisRequest === latestRequest.current) setSimulation(result);
+    if (thisRequest !== latestRequest.current) return;
+
+    if (!hasSameServices(data.services, result)) {
+      await reload();
+      throw new Error('This project was changed somewhere else. It is up to date now, so please click again.');
+    }
+    setSimulation(result);
   });
 
   const removeProject = useAction(async () => {
