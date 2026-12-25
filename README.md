@@ -10,7 +10,7 @@ Small teams often don't know which services depend on each other until something
 
 - **Accounts:** register and log in. You can only see your own projects.
 - **Services and dependencies:** each service has an owner and a criticality. Each dependency is *hard* (cannot work without it) or *soft* (works, but worse).
-- **Scan a folder:** pick a project on your computer and Ripple guesses its services and links from the libraries it uses.
+- **Scan a folder:** pick a project on your computer and AI finds its services and links.
 - **Import:** paste a `docker-compose.yml`. For both, you check a preview before anything is saved.
 - **Outage simulation:** click a service to see which others are down, degraded or unaffected, the owners affected, and the path the failure took.
 - **Risk ranking:** Ripple simulates every service failing and ranks them by how much each one breaks.
@@ -22,7 +22,7 @@ Small teams often don't know which services depend on each other until something
 | Part | Tools |
 |---|---|
 | Client | React, Vite, React Router, React Flow (graph), dagre (layout) |
-| Server | Node.js, Express, Mongoose, Zod, js-yaml, bcrypt, JSON Web Tokens |
+| Server | Node.js, Express, Mongoose, Zod, js-yaml, bcrypt, JSON Web Tokens, AI SDK with DeepInfra |
 | Database | MongoDB |
 | Tests | Vitest, Supertest, mongodb-memory-server-core, React Testing Library |
 
@@ -108,14 +108,17 @@ node -e "import('mongodb-memory-server-core').then(m => m.MongoMemoryServer.crea
 
 ## How the folder scan works
 
-The scan runs in the browser. The files are not uploaded: only the result is sent to the server, as compose text that you can edit first.
+1. The browser reads the folder. It never opens `.env`, and it skips folders such as `node_modules`.
+2. If there is a compose file with `depends_on`, it is used as it is. This is free, so the AI is not asked.
+3. If not, [collectClues.js](client/src/utils/collectClues.js) makes a short list of **names**: folders, libraries, environment variables and web hosts. Code and the values of variables are not sent.
+4. The server sends this list to an AI model (`XiaomiMiMo/MiMo-V2.6-Pro` on DeepInfra), and then [cleans the answer](server/src/domain/serviceDetection.js): names must be valid, and links must join known services.
+5. The result is compose text. You can edit it, and the normal import checks and saves it.
 
-1. It opens only `package.json`, `requirements.txt`, `pyproject.toml`, `.env.example` and compose files. It never opens `.env`, and it skips folders such as `node_modules`.
-2. If there is a compose file with `depends_on`, it is used as it is.
-3. If not, each folder with a list of libraries becomes a service. A library such as `mongoose`, or an address such as `redis://` in `.env.example`, adds the service that it connects to.
-4. If there is exactly one API, user interfaces are linked to it.
+If the AI fails, or the server has no key, [simple rules](client/src/utils/detectServices.js) are used instead and the page says so.
 
-The rules are in [detectServices.js](client/src/utils/detectServices.js).
+**What keeps the cost low:** the input is only names (about 600 tokens for the projects we tried), the model's "thinking" is off, the same project is answered from the database for 30 days, and there is a daily limit (20 scans per user, 500 in total). The scans we measured cost $0.0003 to $0.0005 each.
+
+To turn it on, add a [DeepInfra](https://deepinfra.com) key to `server/.env` as `DEEPINFRA_API_KEY`.
 
 ## API
 
@@ -135,6 +138,7 @@ All paths start with `/api`. Everything except `/auth` needs the header `Authori
 | GET | `/projects/:projectId/services/:serviceId/impact` | Simulate this service failing |
 | POST | `/projects/:projectId/dependencies` | Add a dependency |
 | DELETE | `/projects/:projectId/dependencies/:dependencyId` | Remove a dependency |
+| POST | `/projects/:projectId/import/detect` | Find services with AI, from a list of names |
 | POST | `/projects/:projectId/import/preview` | Check a compose file without saving |
 | POST | `/projects/:projectId/import` | Import a compose file |
 | GET | `/projects/:projectId/risk-ranking` | Rank services by impact |
@@ -174,8 +178,8 @@ cd server && npm test
 cd client && npm test
 ```
 
-- **Server (113 tests):** the impact engine, ranking and compose parser, plus every API route against a real MongoDB running in memory. Every project route is tested with another user's account and with no login.
-- **Client (19 tests):** guessing services from a folder, old replies arriving late, changes made in another tab, expired logins, and links that avoid other boxes.
+- **Server (126 tests):** the impact engine, ranking, compose parser and AI scan (with a fake AI, so tests are free), plus every API route against a real MongoDB running in memory. Every project route is tested with another user's account and with no login.
+- **Client (26 tests):** the folder scan, including that no secrets are sent, old replies arriving late, changes made in another tab, expired logins, and links that avoid other boxes.
 
 The client tests also use the server's compose parser, so run `npm ci` in both folders first.
 
@@ -224,6 +228,7 @@ In production, Express also serves the built client, so you need only one web se
    | `NODE_VERSION` | `24.19.0` |
    | `MONGODB_URI` | your Atlas connection string |
    | `JWT_SECRET` | a new long random value |
+   | `DEEPINFRA_API_KEY` | optional, for AI scans |
 
 6. **Atlas network access:** allow the outbound IP ranges that Render shows for your service.
 
@@ -232,7 +237,7 @@ A free Render service sleeps after 15 minutes without visitors, and the next vis
 ## Known limitations
 
 - **Imported links are a starting point, not proof.** `depends_on` describes the order in which services start. It does not prove that one service needs another while running, and it can miss links that do matter. Review every imported link: remove the ones that only matter at startup, correct hard or soft, and add what is missing. Imported services have the owner "unassigned" until you edit them.
-- **The folder scan is a guess.** It only knows Node.js and Python projects and a short list of common libraries. It cannot see an address that is only written in the code. It guesses databases as hard links and everything else as soft. It needs Chrome or Edge on a computer.
+- **The folder scan can be wrong.** The AI sees only names, so it can miss a service, name one twice, or choose hard instead of soft. That is why you check the result first. It needs Chrome or Edge on a computer.
 - **Some compose files are rejected.** js-yaml 5, the YAML parser Ripple uses, is strict about indentation. It rejects the OpenTelemetry Demo file linked above with "Line 732: deficient indentation", because a closing `]` is level with its key. js-yaml 4 accepts that file. Indenting the bracket fixes it.
 - **Links can still cross boxes** when services depend on each other in a circle, or after you drag a box.
 - **The graph is small on a phone** until you zoom in. The results and ranking are readable.
