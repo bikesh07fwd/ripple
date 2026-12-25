@@ -1,0 +1,81 @@
+# Sample: a small online shop with 10 services.
+services:
+  web:
+    image: shop/web:2.4
+    ports:
+      - "8080:80"
+    depends_on:
+      - gateway
+
+  gateway:
+    image: shop/gateway:1.9
+    depends_on:
+      auth:
+        condition: service_healthy
+      orders:
+        condition: service_started
+      catalog:
+        condition: service_started
+
+  auth:
+    image: shop/auth:3.1
+    environment:
+      DATABASE_HOST: postgres
+      SESSION_STORE: redis
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  catalog:
+    image: shop/catalog:1.7
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # Without the cache, the catalog is slower but still works.
+      redis:
+        condition: service_started
+        required: false
+
+  orders:
+    image: shop/orders:2.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # Without payments, orders are saved and charged later.
+      payments:
+        condition: service_started
+        required: false
+      rabbitmq:
+        condition: service_started
+        required: false
+
+  payments:
+    image: shop/payments:1.3
+    depends_on:
+      - postgres
+
+  notifications:
+    image: shop/notifications:1.1
+    depends_on:
+      - rabbitmq
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - shop-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+
+  redis:
+    image: redis:8
+
+  rabbitmq:
+    image: rabbitmq:4
+
+volumes:
+  shop-data:
