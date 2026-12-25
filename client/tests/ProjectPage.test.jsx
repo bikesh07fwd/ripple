@@ -79,4 +79,25 @@ describe('simulating an outage', () => {
     await reply('a');
     expect(screen.getByText('If a goes down')).toBeTruthy();
   });
+
+  it('hides the error of an old click when a newer click worked', async () => {
+    await openPage();
+
+    clickService('a');
+    clickService('b');
+    await reply('b');
+    await act(async () => simulations.a.reject(new Error('a failed')));
+
+    expect(screen.getByText('If b goes down')).toBeTruthy();
+    expect(screen.queryByText('a failed')).toBeNull();
+  });
+
+  it('still shows the error of the latest click', async () => {
+    await openPage();
+
+    clickService('a');
+    await act(async () => simulations.a.reject(new Error('a failed')));
+
+    expect(screen.getByText('a failed')).toBeTruthy();
+  });
 });
