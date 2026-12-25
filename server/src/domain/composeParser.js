@@ -1,6 +1,9 @@
 import { CORE_SCHEMA, load, mergeTag, realMapTag, YAMLException } from 'js-yaml';
 
 export const MAX_SERVICES = 200;
+// YAML aliases let a tiny file describe a huge number of links, so the file
+// size limit is not enough. Ranking a very large graph would block the server.
+export const MAX_LINKS = 1000;
 const MAX_PROBLEMS = 20; // enough to be useful without a huge response
 const VALID_NAME = /^[a-zA-Z0-9._-]{1,100}$/;
 
@@ -106,6 +109,9 @@ export function parseCompose(text) {
     }
 
     if (problems.length >= MAX_PROBLEMS) break;
+    if (dependencies.length > MAX_LINKS) {
+      throw new ComposeError(`The file has too many depends_on links. The limit is ${MAX_LINKS}`);
+    }
   }
 
   if (problems.length > 0) {

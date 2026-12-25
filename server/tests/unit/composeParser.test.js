@@ -147,4 +147,19 @@ services:
     expect(parseCompose(build(200)).services).toHaveLength(200);
     expect(getError(build(201)).message).toMatch(/limit is 200/);
   });
+
+  it('allows 1,000 links but not 1,001, even in a very small file', () => {
+    // 100 services share one list of 10 targets, so 1 KB of text makes 1,000 links.
+    const targets = Array.from({ length: 10 }, (_, i) => `t${i}`);
+    const sources = Array.from({ length: 100 }, (_, i) => `  s${i}: { depends_on: *all }`);
+    const yaml = [
+      `x-all: &all [${targets}]`,
+      'services:',
+      ...targets.map((name) => `  ${name}: {}`),
+      ...sources,
+    ].join('\n');
+
+    expect(parseCompose(yaml).dependencies).toHaveLength(1000);
+    expect(getError(`${yaml}\n  extra: { depends_on: [t0] }`).message).toMatch(/limit is 1000/);
+  });
 });

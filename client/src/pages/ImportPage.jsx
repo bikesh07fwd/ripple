@@ -62,7 +62,8 @@ export function ImportPage() {
             </button>
           </div>
           <p className="muted small">
-            Up to 100 KB and 200 services. Links are hard unless depends_on has “required: false”.
+            Up to 100 KB, 200 services and 1,000 links. Links are hard unless depends_on has “required:
+            false”.
           </p>
           <textarea
             aria-label="docker-compose.yml"
