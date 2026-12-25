@@ -63,8 +63,6 @@ Only the client tests need 24.15. Their test browser, jsdom, sets that limit. Wi
 docker compose up -d
 ```
 
-> **Not tested yet:** `docker-compose.yml` has not been run. The steps below were tested with the "Without Docker" option.
-
 **2. Start the server**, in a second terminal:
 
 ```sh
