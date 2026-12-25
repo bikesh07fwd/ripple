@@ -65,12 +65,38 @@ describe('scanning a folder', () => {
   });
 
   it('does not pay for the AI when there is a compose file', async () => {
-    const compose = 'services:\n  api:\n    depends_on: [db]\n  db: {}\n';
+    const compose = 'services:\n  api:\n    build: .\n    depends_on: [db]\n  db: {}\n';
     pickFolder({ 'package.json': PACKAGE, 'docker-compose.yml': compose });
     scan();
 
     expect(await screen.findByText(/used it as it is/)).toBeTruthy();
     expect(yaml()).toBe(compose);
     expect(detect).not.toHaveBeenCalled();
+  });
+
+  it('asks the AI when the compose file does not build the project itself', async () => {
+    const compose = 'services:\n  admin:\n    depends_on: [db]\n  db: {}\n';
+    pickFolder({ 'package.json': PACKAGE, 'docker-compose.yml': compose });
+    detect.mockResolvedValue({ services: [{ name: 'shop', why: '' }], dependencies: [] });
+    scan();
+
+    expect(await screen.findByText(/Found by AI/)).toBeTruthy();
+  });
+
+  it('scans a GitHub repository', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      url.startsWith('https://api.github.com/')
+        ? Response.json({ tree: [{ type: 'blob', path: 'package.json', size: 10 }] })
+        : new Response(PACKAGE),
+    );
+    detect.mockResolvedValue({ services: [{ name: 'shop', why: '' }], dependencies: [] });
+    fireEvent.change(screen.getByLabelText(/public repository/), { target: { value: 'acme/shop' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Scan repository' }));
+
+    expect(await screen.findByText(/Found by AI/)).toBeTruthy();
+    expect(detect.mock.calls[0][0]).toMatchObject({
+      project: 'shop',
+      parts: [{ libraries: ['express', 'mongoose'] }],
+    });
   });
 });

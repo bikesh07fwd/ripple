@@ -11,12 +11,12 @@ export function EmptyProject({ importUrl }) {
       </p>
       <ul className="options">
         <li>
-          <h3>Scan a folder</h3>
+          <h3>Scan a project</h3>
           <p className="muted small">
-            Ripple guesses the services of a project on your computer. You check the result first.
+            AI finds the services in a folder on your computer or a public GitHub repository.
           </p>
           <Link to={importUrl} className="button button-primary">
-            Scan a folder
+            Scan a project
           </Link>
         </li>
         <li>

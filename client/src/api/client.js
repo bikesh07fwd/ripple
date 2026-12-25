@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-// The only place in the app that calls fetch.
+// The only place in the app that calls our own server.
 async function request(method, path, body) {
   const token = loadSession()?.token;
   const headers = {};

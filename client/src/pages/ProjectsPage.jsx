@@ -63,7 +63,7 @@ export function ProjectsPage() {
           <h2>You have no projects yet</h2>
           <ol className="steps">
             <li>Create a project above and give it the name of your app.</li>
-            <li>Add its services: scan a folder, paste a compose file, or type them in.</li>
+            <li>Add its services: scan a folder or GitHub repository, paste a compose file, or type them in.</li>
             <li>Click a service in the graph to see what else breaks when it fails.</li>
           </ol>
         </section>

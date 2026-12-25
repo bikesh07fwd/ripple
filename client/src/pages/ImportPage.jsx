@@ -7,6 +7,7 @@ import { useAction } from '../hooks/useAction.js';
 import { collectClues } from '../utils/collectClues.js';
 import { findComposeFile, toComposeText } from '../utils/composeText.js';
 import { detectServices } from '../utils/detectServices.js';
+import { readGithubRepo } from '../utils/readGithubRepo.js';
 import { readProjectFolder } from '../utils/readProjectFolder.js';
 // ?raw asks Vite for the file's text.
 import sampleYaml from '../sample/docker-compose.yml?raw';
@@ -16,6 +17,7 @@ export function ImportPage() {
   const navigate = useNavigate();
   const projectUrl = `/projects/${projectId}`;
 
+  const [repoAddress, setRepoAddress] = useState('');
   const [yaml, setYaml] = useState('');
   const [preview, setPreview] = useState(null);
   const [scanMessage, setScanMessage] = useState(null);
@@ -29,8 +31,7 @@ export function ImportPage() {
     navigate(projectUrl);
   });
 
-  // Guesses the services from a folder, fills in the text box and checks it.
-  const scan = useAction(async () => {
+  const scanFolder = useAction(async () => {
     if (!window.showDirectoryPicker) {
       throw new Error('This browser cannot open a folder. Use Chrome or Edge on a computer.');
     }
@@ -43,21 +44,36 @@ export function ImportPage() {
       throw error;
     }
 
-    const found = await findServices(folder.name, await readProjectFolder(folder));
+    await showServices(folder.name, await readProjectFolder(folder));
+  });
+
+  const scanRepo = useAction(async () => {
+    const { name, files } = await readGithubRepo(repoAddress);
+    await showServices(name, files);
+  });
+
+  // Fills in the text box with what a scan found, and checks it.
+  async function showServices(name, files) {
+    const found = await findServices(name, files);
     changeYaml(found.yaml);
     setScanMessage(found.message);
     await check.run(found.yaml);
-  });
+  }
 
   // The cheapest way first: a compose file is free and exact. Then the AI. If the
   // AI cannot be used, simple rules still give a basic result.
   async function findServices(name, files) {
+    const clues = collectClues(name, files);
     const compose = findComposeFile(files);
-    if (compose) {
-      return { yaml: compose.text, message: `Found ${compose.name} and used it as it is.` };
+    // Without "build:", the file may only start databases for development. Then the
+    // code tells us more, if there is any.
+    if (compose && (/^\s*build:/m.test(compose.text) || !clues)) {
+      return {
+        yaml: compose.text,
+        message: `Found ${compose.name} and used it as it is. Outside services, such as payments, are often not in this file.`,
+      };
     }
 
-    const clues = collectClues(name, files);
     let found = { services: [] };
     let message = 'Found by AI from the names in your project.';
     if (clues) {
@@ -73,13 +89,19 @@ export function ImportPage() {
     return { yaml: toComposeText(found), message: `${message} Check the links before you save.` };
   }
 
-  const isBusy = scan.isPending || check.isPending || save.isPending;
+  const isBusy =
+    scanFolder.isPending || scanRepo.isPending || check.isPending || save.isPending;
 
   // A preview is only true for the text it was made from.
   function changeYaml(text) {
     setYaml(text);
     setPreview(null);
     setScanMessage(null);
+  }
+
+  function handleRepoSubmit(event) {
+    event.preventDefault();
+    scanRepo.run();
   }
 
   function handleSubmit(event) {
@@ -101,26 +123,47 @@ export function ImportPage() {
         </div>
       </div>
 
-      <section className="card scan">
-        <div>
-          <h2>Scan a project folder</h2>
-          <p className="muted">
-            Your browser reads the folder. Only names are sent to the AI (DeepInfra): folders,
-            libraries, environment variables and web hosts. Your code and the values of your
-            variables are not sent, and .env is never opened. Scan a second folder to link it to
-            the first.
-          </p>
+      <section className="card">
+        <h2>Find services with AI</h2>
+        <div className="two-columns">
+          <div className="scan-option">
+            <h3>From your computer</h3>
+            <p className="muted small">Choose the main folder of a project. It is not uploaded.</p>
+            <button
+              type="button"
+              className="button-primary"
+              disabled={isBusy}
+              onClick={() => scanFolder.run()}
+            >
+              {scanFolder.isPending ? 'Scanning…' : 'Choose a folder'}
+            </button>
+            <ErrorMessage error={scanFolder.error} />
+          </div>
+          <form className="scan-option" onSubmit={handleRepoSubmit}>
+            <h3>From GitHub</h3>
+            <div className="form-row">
+              <label>
+                Address of a public repository
+                <input
+                  value={repoAddress}
+                  onChange={(event) => setRepoAddress(event.target.value)}
+                  placeholder="https://github.com/owner/repo"
+                  required
+                />
+              </label>
+              <button type="submit" className="button-primary" disabled={isBusy}>
+                {scanRepo.isPending ? 'Scanning…' : 'Scan repository'}
+              </button>
+            </div>
+            <ErrorMessage error={scanRepo.error} />
+          </form>
         </div>
-        <button
-          type="button"
-          className="button-primary"
-          disabled={isBusy}
-          onClick={() => scan.run()}
-        >
-          {scan.isPending ? 'Scanning…' : 'Choose a folder'}
-        </button>
+        <p className="muted small">
+          Only names are sent to the AI (DeepInfra): folders, libraries, environment variables and
+          web hosts. Code and the values of variables are not sent, and .env is never opened. Scan a
+          second project to link it to the first.
+        </p>
       </section>
-      <ErrorMessage error={scan.error} />
       {scanMessage && (
         <p className="message message-info" role="status">
           {scanMessage}
