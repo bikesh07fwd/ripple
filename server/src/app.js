@@ -7,9 +7,9 @@ import { projectRoutes } from './routes/projectRoutes.js';
 // Builds the app without connecting or listening, so tests can import it.
 export const app = express();
 
-app.use(express.json());
-
-app.use('/api/auth', authRoutes);
+// There is no global express.json(). It would reject a large import before the
+// import routes could allow it, so each group of routes reads its own body.
+app.use('/api/auth', express.json(), authRoutes);
 app.use('/api/projects', requireAuth, projectRoutes);
 
 app.use(notFoundHandler);
