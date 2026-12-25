@@ -10,7 +10,7 @@ Small teams often don't know which services depend on each other until something
 
 - **Accounts:** register and log in. You can only see your own projects.
 - **Services and dependencies:** each service has an owner and a criticality. Each dependency is *hard* (cannot work without it) or *soft* (works, but worse).
-- **Scan a folder:** pick a project on your computer and AI finds its services and links.
+- **Scan a project:** pick a folder on your computer, or give the address of a public GitHub repository. AI finds its services and links.
 - **Import:** paste a `docker-compose.yml`. For both, you check a preview before anything is saved.
 - **Outage simulation:** click a service to see which others are down, degraded or unaffected, the owners affected, and the path the failure took.
 - **Risk ranking:** Ripple simulates every service failing and ranks them by how much each one breaks.
@@ -106,17 +106,17 @@ cd server
 node -e "import('mongodb-memory-server-core').then(m => m.MongoMemoryServer.create({ instance: { port: 27017 } })).then(() => console.log('MongoDB ready'))"
 ```
 
-## How the folder scan works
+## How the project scan works
 
-1. The browser reads the folder. It never opens `.env`, and it skips folders such as `node_modules`.
-2. If there is a compose file with `depends_on`, it is used as it is. This is free, so the AI is not asked.
+1. The browser reads the folder, or [downloads the useful files](client/src/utils/readGithubRepo.js) of a public GitHub repository. Nothing is cloned. It never opens `.env`, and it skips folders such as `node_modules`.
+2. If there is a compose file with `depends_on` that also builds the project, it is used as it is. This is free, so the AI is not asked.
 3. If not, [collectClues.js](client/src/utils/collectClues.js) makes a short list of **names**: folders, libraries, environment variables and web hosts. Code and the values of variables are not sent.
 4. The server sends this list to an AI model (`XiaomiMiMo/MiMo-V2.6-Pro` on DeepInfra), and then [cleans the answer](server/src/domain/serviceDetection.js): names must be valid, and links must join known services.
 5. The result is compose text. You can edit it, and the normal import checks and saves it.
 
 If the AI fails, or the server has no key, [simple rules](client/src/utils/detectServices.js) are used instead and the page says so.
 
-**What keeps the cost low:** the input is only names (about 600 tokens for the projects we tried), the model's "thinking" is off, the same project is answered from the database for 30 days, and there is a daily limit (20 scans per user, 500 in total). The scans we measured cost $0.0003 to $0.0005 each.
+**What keeps the cost low:** the input is only names (about 600 tokens for the projects we tried), the model's "thinking" is off, the same project is answered from the database for 30 days, and there is a daily limit (20 scans per user, 500 in total). The small projects we measured cost $0.0003 to $0.0005 per scan. A very large one ([Dub](https://github.com/dubinc/dub), 33 services) cost $0.002.
 
 To turn it on, add a [DeepInfra](https://deepinfra.com) key to `server/.env` as `DEEPINFRA_API_KEY`.
 
@@ -179,7 +179,7 @@ cd client && npm test
 ```
 
 - **Server (126 tests):** the impact engine, ranking, compose parser and AI scan (with a fake AI, so tests are free), plus every API route against a real MongoDB running in memory. Every project route is tested with another user's account and with no login.
-- **Client (26 tests):** the folder scan, including that no secrets are sent, old replies arriving late, changes made in another tab, expired logins, and links that avoid other boxes.
+- **Client (43 tests):** scanning a folder or a GitHub repository, including that no secrets are sent, old replies arriving late, changes made in another tab, expired logins, and links that avoid other boxes.
 
 The client tests also use the server's compose parser, so run `npm ci` in both folders first.
 
@@ -237,7 +237,8 @@ A free Render service sleeps after 15 minutes without visitors, and the next vis
 ## Known limitations
 
 - **Imported links are a starting point, not proof.** `depends_on` describes the order in which services start. It does not prove that one service needs another while running, and it can miss links that do matter. Review every imported link: remove the ones that only matter at startup, correct hard or soft, and add what is missing. Imported services have the owner "unassigned" until you edit them.
-- **The folder scan can be wrong.** The AI sees only names, so it can miss a service, name one twice, or choose hard instead of soft. That is why you check the result first. It needs Chrome or Edge on a computer.
+- **A scan can be wrong.** The AI sees only names, so it can miss a service, name one twice, or choose hard instead of soft. That is why you check the result first. Scanning a folder needs Chrome or Edge on a computer.
+- **GitHub scans have limits.** Only public repositories work, about 60 scans per hour (GitHub's limit without a login). In a large repository, at most 100 library lists and 150 code files are read, so some services may be missed. A branch name with a `/` in a link does not work.
 - **Some compose files are rejected.** js-yaml 5, the YAML parser Ripple uses, is strict about indentation. It rejects the OpenTelemetry Demo file linked above with "Line 732: deficient indentation", because a closing `]` is level with its key. js-yaml 4 accepts that file. Indenting the bracket fixes it.
 - **Links can still cross boxes** when services depend on each other in a circle, or after you drag a box.
 - **The graph is small on a phone** until you zoom in. The results and ranking are readable.
