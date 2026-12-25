@@ -1,0 +1,228 @@
+# Ripple
+
+**See what else breaks when one service goes down.**
+
+Small teams often don't know which services depend on each other until something fails. Ripple maps those dependencies, simulates an outage, and shows what goes down, what gets worse, who owns it, and why.
+
+![Simulating a RabbitMQ outage](docs/images/simulation.png)
+
+## Features
+
+- **Accounts:** register and log in. You can only see your own projects.
+- **Services and dependencies:** each service has an owner and a criticality. Each dependency is *hard* (cannot work without it) or *soft* (works, but worse).
+- **Import:** paste a `docker-compose.yml` and check a preview before anything is saved.
+- **Outage simulation:** click a service to see which others are down, degraded or unaffected, the owners affected, and the path the failure took.
+- **Risk ranking:** Ripple simulates every service failing and ranks them by how much each one breaks.
+
+![Import preview with a hard/soft conflict](docs/images/import.png)
+
+## Tech stack
+
+| Part | Tools |
+|---|---|
+| Client | React, Vite, React Router, React Flow (graph), dagre (layout) |
+| Server | Node.js, Express, Mongoose, Zod, js-yaml, bcrypt, JSON Web Tokens |
+| Database | MongoDB |
+| Tests | Vitest, Supertest, mongodb-memory-server-core, React Testing Library |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Client [React client]
+    Pages[Pages and components] --> ApiClient[api/client.js]
+  end
+  subgraph Server [Express server]
+    Routes[Routes and middleware] --> Controllers --> Services
+    Services --> Models[Mongoose models]
+    Services --> Domain["Domain: impact engine, ranking, compose parser"]
+  end
+  ApiClient -- JSON over HTTP --> Routes
+  Models --> DB[(MongoDB)]
+```
+
+- **Middleware** checks the login token, then that the project belongs to the user, then the request body.
+- **Services** hold the business rules and database queries.
+- **Domain** code is plain functions. It knows nothing about Express or MongoDB, so it is easy to test.
+
+## Run it on your computer
+
+You need Node.js 24.15 or newer, and Docker (or see "Without Docker" below).
+
+**1. Start MongoDB**, in the root folder:
+
+```sh
+docker compose up -d
+```
+
+**2. Start the server**, in a second terminal:
+
+```sh
+cd server
+npm ci
+cp .env.example .env
+```
+
+Open `server/.env` and set `JWT_SECRET` to a long random value. This command prints one:
+
+```sh
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Then add the demo data and start:
+
+```sh
+npm run seed
+npm run dev
+```
+
+**3. Start the client**, in a third terminal:
+
+```sh
+cd client
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173 and log in with `demo@ripple.example` / `ripple-demo`, or create your own account.
+
+The seed is safe to run again. It adds what is missing and never changes existing data.
+
+### Without Docker
+
+After `npm ci` in `server`, run this in its own terminal instead of step 1. The first time, it downloads MongoDB, which is large (882 MB on Windows). The data is lost when you stop it.
+
+```sh
+cd server
+node -e "import('mongodb-memory-server-core').then(m => m.MongoMemoryServer.create({ instance: { port: 27017 } })).then(() => console.log('MongoDB ready'))"
+```
+
+## API
+
+All paths start with `/api`. Everything except `/auth` needs the header `Authorization: Bearer <token>`.
+
+| Method | Path | What it does |
+|---|---|---|
+| POST | `/auth/register` | Create an account and get a token |
+| POST | `/auth/login` | Get a token, valid for 1 day |
+| GET | `/projects` | List your projects |
+| POST | `/projects` | Create a project |
+| GET | `/projects/:projectId` | Get a project with its services and dependencies |
+| DELETE | `/projects/:projectId` | Delete a project and everything in it |
+| POST | `/projects/:projectId/services` | Add a service |
+| PATCH | `/projects/:projectId/services/:serviceId` | Edit a service |
+| DELETE | `/projects/:projectId/services/:serviceId` | Delete a service and all of its links |
+| GET | `/projects/:projectId/services/:serviceId/impact` | Simulate this service failing |
+| POST | `/projects/:projectId/dependencies` | Add a dependency |
+| DELETE | `/projects/:projectId/dependencies/:dependencyId` | Remove a dependency |
+| POST | `/projects/:projectId/import/preview` | Check a compose file without saving |
+| POST | `/projects/:projectId/import` | Import a compose file |
+| GET | `/projects/:projectId/risk-ranking` | Rank services by impact |
+
+Every error looks like this:
+
+```json
+{ "error": { "code": "DUPLICATE_LINK", "message": "This dependency already exists", "details": [] } }
+```
+
+Another user's project returns 404, the same as one that does not exist, so its existence is never revealed.
+
+## How the impact engine works
+
+"A depends on B" means that a failure in B can affect A.
+
+| B is | Link | A becomes |
+|---|---|---|
+| down | hard | down |
+| down | soft | degraded |
+| degraded | hard | degraded |
+| degraded | soft | unaffected |
+
+1. The failed service is marked down and put in a queue.
+2. Ripple takes a service from the queue and applies the rules to everything that depends on it.
+3. If a service gets **worse**, it saves the new status and path, and that service joins the queue.
+4. It stops when the queue is empty.
+
+A status can only get worse twice (ok → degraded → down), so this always stops, even when services depend on each other in a circle. A service that was degraded and later goes down is processed again, so everything after it is corrected too.
+
+There is a step-by-step example in [docs/impact-engine.md](docs/impact-engine.md).
+
+## Tests
+
+```sh
+cd server && npm test
+cd client && npm test
+```
+
+- **Server (113 tests):** the impact engine, ranking and compose parser, plus every API route against a real MongoDB running in memory. Every project route is tested with another user's account and with no login.
+- **Client (10 tests):** old replies arriving late, changes made in another tab, expired logins, and links that avoid other boxes.
+
+The first server test run downloads MongoDB if it is not on your computer yet (882 MB on Windows).
+
+There are no automated browser tests in this repo. The full flow was checked in Chrome with a temporary script during development.
+
+## Trying it on a real project: Apache Airflow
+
+Ripple was tested with the [official docker-compose.yaml of Apache Airflow](https://github.com/apache/airflow/blob/572f57299d2431d0d5a4bd485cc55c528c856484/airflow-core/docs/howto/docker-compose/docker-compose.yaml) (Apache-2.0 licence). The file is not copied into this repo.
+
+![Apache Airflow in Ripple](docs/images/airflow.png)
+
+It imported without changes: **10 services and 23 dependencies**, most of them shared through YAML merge keys (`<<`).
+
+| If this fails | Others down |
+|---|---|
+| postgres | 8 |
+| redis | 8 |
+| airflow-init | 6 |
+| airflow-apiserver | 1 |
+
+**What this teaches:** `depends_on` describes the order in which services *start*. `airflow-init` runs once and then exits, so it "failing" later would not really take 6 services down. After an import, check the links and correct the ones that only matter at startup.
+
+A second file did not work. The [OpenTelemetry Demo](https://github.com/open-telemetry/opentelemetry-demo/blob/a361d0079be62ebd375be2b9655623b232dec9c2/compose.yaml) was rejected with "Line 732: deficient indentation". See the first limitation below.
+
+## Deploy with Render and MongoDB Atlas
+
+In production, Express also serves the built client, so you need only one web service. These steps have not been tried on Render itself. The same build and start commands were tested locally.
+
+1. **Atlas:** create a cluster and a database user, then copy the connection string. Add a database name to it, such as `/ripple`.
+2. **Render:** create a **Web Service** from this repository, and leave the root directory empty.
+3. Set the **build command**. `--include=dev` is needed because Vite is a development dependency.
+   ```sh
+   npm ci --prefix client --include=dev && npm run build --prefix client && npm ci --prefix server
+   ```
+4. Set the **start command**:
+   ```sh
+   npm start --prefix server
+   ```
+5. Add these **environment variables**. Render sets `PORT` itself.
+
+   | Name | Value |
+   |---|---|
+   | `NODE_ENV` | `production` |
+   | `NODE_VERSION` | `24.19.0` |
+   | `MONGODB_URI` | your Atlas connection string |
+   | `JWT_SECRET` | a new long random value |
+
+6. **Atlas network access:** allow the outbound IP ranges that Render shows for your service.
+
+A free Render service sleeps after 15 minutes without visitors, and the next visit takes about a minute. The demo password is public, so only seed a deployment that is meant to be a demo.
+
+## Known limitations
+
+- **Some valid-looking compose files are rejected.** The YAML parser is strict about indentation. If a closing `]` is level with its key, Docker accepts it but Ripple reports "deficient indentation". Indenting the bracket fixes it.
+- **Imported links are a starting point.** Compose only knows about startup order, so Ripple cannot tell which links matter while running. Imported services have the owner "unassigned" until you edit them.
+- **Links can still cross boxes** when services depend on each other in a circle, or after you drag a box.
+- **The graph is small on a phone** until you zoom in. The results and ranking are readable.
+- **The import limit is per file** (100 KB, 200 services, 1,000 links). There is no limit for a whole project.
+- **No login rate limit,** so passwords can be guessed repeatedly.
+- **Logging out does not cancel the token** on the server. It stays valid for up to 1 day. It is kept in localStorage, which injected scripts could read.
+- **No database transactions.** If the server stops halfway through an import, some services may be saved without their links. Importing the file again adds the rest.
+
+## AI development experience
+
+This project was built with AI tools:
+
+- **Claude Code** was used for planning and implementation.
+- **Code0** was used for tracing, review, debugging and finding missing tests.
+
+Code0's replies were not accepted as they were. Each claim was checked against the code or by running it, and some were wrong. For example, it found the real cause of links passing behind boxes, but its suggested fix would have made part of the graph unclickable. The details are in [CODE0_LOG.md](CODE0_LOG.md).
