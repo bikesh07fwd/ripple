@@ -47,13 +47,23 @@ flowchart LR
 
 ## Run it on your computer
 
-You need Node.js 24.15 or newer, and Docker (or see "Without Docker" below).
+You need Node.js, and Docker (or see "Without Docker" below).
+
+| To do this | Node.js version |
+|---|---|
+| Run the app | 22.12 or newer |
+| Run the server tests | 22.12 or newer (not 23 or 25) |
+| Run the client tests | 24.15 or newer (not 25), or 22.22.2 or newer on the 22 line |
+
+Only the client tests need 24.15. Their test browser, jsdom, sets that limit. With an older version, `npm ci` in `client` prints "Unsupported engine" warnings, but the app still runs. **Node 24.15 or newer on the 24 line covers everything.**
 
 **1. Start MongoDB**, in the root folder:
 
 ```sh
 docker compose up -d
 ```
+
+> **Not tested yet:** `docker-compose.yml` has not been run. The steps below were tested with the "Without Docker" option.
 
 **2. Start the server**, in a second terminal:
 
@@ -178,7 +188,7 @@ It imported without changes: **10 services and 23 dependencies**, most of them s
 
 **What this teaches:** `depends_on` describes the order in which services *start*. `airflow-init` runs once and then exits, so it "failing" later would not really take 6 services down. After an import, check the links and correct the ones that only matter at startup.
 
-A second file did not work. The [OpenTelemetry Demo](https://github.com/open-telemetry/opentelemetry-demo/blob/a361d0079be62ebd375be2b9655623b232dec9c2/compose.yaml) was rejected with "Line 732: deficient indentation". See the first limitation below.
+A second file did not work. The [OpenTelemetry Demo](https://github.com/open-telemetry/opentelemetry-demo/blob/a361d0079be62ebd375be2b9655623b232dec9c2/compose.yaml) was rejected with "Line 732: deficient indentation". See "Known limitations" below.
 
 ## Deploy with Render and MongoDB Atlas
 
@@ -209,8 +219,8 @@ A free Render service sleeps after 15 minutes without visitors, and the next vis
 
 ## Known limitations
 
-- **Some valid-looking compose files are rejected.** The YAML parser is strict about indentation. If a closing `]` is level with its key, Docker accepts it but Ripple reports "deficient indentation". Indenting the bracket fixes it.
-- **Imported links are a starting point.** Compose only knows about startup order, so Ripple cannot tell which links matter while running. Imported services have the owner "unassigned" until you edit them.
+- **Imported links are a starting point, not proof.** `depends_on` describes the order in which services start. It does not prove that one service needs another while running, and it can miss links that do matter. Review every imported link: remove the ones that only matter at startup, correct hard or soft, and add what is missing. Imported services have the owner "unassigned" until you edit them.
+- **Some compose files are rejected.** js-yaml 5, the YAML parser Ripple uses, is strict about indentation. It rejects the OpenTelemetry Demo file linked above with "Line 732: deficient indentation", because a closing `]` is level with its key. js-yaml 4 accepts that file. Indenting the bracket fixes it.
 - **Links can still cross boxes** when services depend on each other in a circle, or after you drag a box.
 - **The graph is small on a phone** until you zoom in. The results and ranking are readable.
 - **The import limit is per file** (100 KB, 200 services, 1,000 links). There is no limit for a whole project.
