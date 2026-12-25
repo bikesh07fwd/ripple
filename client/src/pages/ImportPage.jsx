@@ -4,6 +4,8 @@ import { api } from '../api/client.js';
 import { ErrorMessage } from '../components/ErrorMessage.jsx';
 import { ImportPreview } from '../components/ImportPreview.jsx';
 import { useAction } from '../hooks/useAction.js';
+import { detectServices } from '../utils/detectServices.js';
+import { readProjectFolder } from '../utils/readProjectFolder.js';
 // ?raw asks Vite for the file's text.
 import sampleYaml from '../sample/docker-compose.yml?raw';
 
@@ -14,25 +16,54 @@ export function ImportPage() {
 
   const [yaml, setYaml] = useState('');
   const [preview, setPreview] = useState(null);
+  const [scanMessage, setScanMessage] = useState(null);
 
-  const check = useAction(async () => {
+  const check = useAction(async (text) => {
     setPreview(null);
-    setPreview(await api.post(`${projectUrl}/import/preview`, { yaml }));
+    setPreview(await api.post(`${projectUrl}/import/preview`, { yaml: text }));
   });
   const save = useAction(async () => {
     await api.post(`${projectUrl}/import`, { yaml });
     navigate(projectUrl);
   });
 
+  // Guesses the services from a folder, fills in the text box and checks it.
+  const scan = useAction(async () => {
+    if (!window.showDirectoryPicker) {
+      throw new Error('This browser cannot open a folder. Use Chrome or Edge on a computer.');
+    }
+
+    let folder;
+    try {
+      folder = await window.showDirectoryPicker();
+    } catch (error) {
+      if (error.name === 'AbortError') return; // the user closed the window
+      throw error;
+    }
+
+    const found = detectServices(folder.name, await readProjectFolder(folder));
+    if (!found) {
+      throw new Error(
+        `No services found in "${folder.name}". Ripple looks for package.json, requirements.txt, pyproject.toml and compose files.`,
+      );
+    }
+    changeYaml(found.yaml);
+    setScanMessage(found.message);
+    await check.run(found.yaml);
+  });
+
+  const isBusy = scan.isPending || check.isPending || save.isPending;
+
   // A preview is only true for the text it was made from.
   function changeYaml(text) {
     setYaml(text);
     setPreview(null);
+    setScanMessage(null);
   }
 
   function handleSubmit(event) {
     event.preventDefault();
-    check.run();
+    check.run(yaml);
   }
 
   const hasNewItems =
@@ -45,31 +76,56 @@ export function ImportPage() {
           <Link to={projectUrl} className="small">
             ← Back to project
           </Link>
-          <h1>Import docker-compose.yml</h1>
+          <h1>Import services</h1>
         </div>
       </div>
+
+      <section className="card scan">
+        <div>
+          <h2>Scan a project folder</h2>
+          <p className="muted">
+            Ripple guesses your services from the libraries your project uses. It reads only
+            package.json, requirements.txt, pyproject.toml, .env.example and compose files. It never
+            opens .env. Your browser reads the folder, and only the result below is sent to Ripple.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="button-primary"
+          disabled={isBusy}
+          onClick={() => scan.run()}
+        >
+          {scan.isPending ? 'Scanning…' : 'Choose a folder'}
+        </button>
+      </section>
+      <ErrorMessage error={scan.error} />
+      {scanMessage && (
+        <p className="message message-info" role="status">
+          {scanMessage}
+        </p>
+      )}
 
       <div className="two-columns">
         <form className="card" onSubmit={handleSubmit}>
           <div className="card-header">
-            <h2>1. Paste your file</h2>
+            <h2>1. Your services</h2>
             <button
               type="button"
-              disabled={check.isPending || save.isPending}
+              disabled={isBusy}
               onClick={() => changeYaml(sampleYaml)}
             >
               Load sample
             </button>
           </div>
           <p className="muted small">
-            Up to 100 KB, 200 services and 1,000 links. Links are hard unless depends_on has “required:
+            Paste a docker-compose.yml, or edit what the scan found. Up to 100 KB, 200 services and 1,000 links. Links are hard unless depends_on has “required:
             false”.
           </p>
           <textarea
             aria-label="docker-compose.yml"
             value={yaml}
             onChange={(event) => changeYaml(event.target.value)}
-            disabled={check.isPending || save.isPending}
+            disabled={isBusy}
             placeholder={'services:\n  web:\n    depends_on:\n      - api'}
             spellCheck={false}
             rows={24}
@@ -79,7 +135,7 @@ export function ImportPage() {
           <button
             type="submit"
             className="button-primary"
-            disabled={check.isPending || save.isPending}
+            disabled={isBusy}
           >
             {check.isPending ? 'Checking…' : 'Preview import'}
           </button>
