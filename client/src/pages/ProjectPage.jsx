@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { DependencyGraph } from '../components/DependencyGraph.jsx';
 import { DependencyList } from '../components/DependencyList.jsx';
+import { EmptyProject } from '../components/EmptyProject.jsx';
 import { ErrorMessage } from '../components/ErrorMessage.jsx';
 import { GraphLegend } from '../components/GraphLegend.jsx';
 import { Loading } from '../components/Loading.jsx';
@@ -82,9 +83,14 @@ export function ProjectPage() {
             ← Projects
           </Link>
           <h1>{project.name}</h1>
+          {services.length > 0 && (
+            <p className="muted">
+              {services.length} services, {dependencies.length} dependencies
+            </p>
+          )}
         </div>
         <Link to={`${projectUrl}/import`} className="button">
-          Import docker-compose
+          Import services
         </Link>
         <button
           type="button"
@@ -97,19 +103,14 @@ export function ProjectPage() {
       </div>
       <ErrorMessage error={removeProject.error} />
 
-      {services.length === 0 ? (
-        <div className="empty">
-          <p>This project has no services yet.</p>
-          <p>
-            <Link to={`${projectUrl}/import`}>Import a docker-compose.yml</Link> or add a service
-            below.
-          </p>
-        </div>
-      ) : (
-        <>
-          <ErrorMessage error={simulate.error} />
-          <div className="workspace">
-            <div className="workspace-main">
+      <ErrorMessage error={simulate.error} />
+
+      {services.length === 0 && <EmptyProject importUrl={`${projectUrl}/import`} />}
+
+      <div className={services.length > 0 ? 'workspace' : undefined}>
+        {services.length > 0 && (
+          <>
+            <div className="workspace-graph card">
               <DependencyGraph
                 key={version}
                 services={services}
@@ -131,20 +132,20 @@ export function ProjectPage() {
                 onSelectService={simulate.run}
               />
             </div>
-          </div>
-        </>
-      )}
-
-      <div className="two-columns">
-        <ServiceList projectUrl={projectUrl} services={services} onChange={reload} />
-        {services.length > 1 && (
-          <DependencyList
-            projectUrl={projectUrl}
-            services={services}
-            dependencies={dependencies}
-            onChange={reload}
-          />
+          </>
         )}
+
+        <div className="workspace-lists">
+          <ServiceList projectUrl={projectUrl} services={services} onChange={reload} />
+          {services.length > 1 && (
+            <DependencyList
+              projectUrl={projectUrl}
+              services={services}
+              dependencies={dependencies}
+              onChange={reload}
+            />
+          )}
+        </div>
       </div>
     </>
   );

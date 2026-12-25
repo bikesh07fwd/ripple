@@ -30,7 +30,12 @@ export function ProjectsPage() {
 
   return (
     <>
-      <h1>Projects</h1>
+      <div className="page-header">
+        <div>
+          <h1>Projects</h1>
+          <p className="muted">One project for each app or system you want to map.</p>
+        </div>
+      </div>
 
       <form className="card" onSubmit={handleSubmit}>
         <div className="form-row">
@@ -54,13 +59,23 @@ export function ProjectsPage() {
       <ErrorMessage error={load.error} onRetry={load.run} />
       {!projects && !load.error && <Loading text="Loading projects…" />}
       {projects?.length === 0 && (
-        <p className="empty">You have no projects yet. Create your first one above.</p>
+        <section className="card">
+          <h2>You have no projects yet</h2>
+          <ol className="steps">
+            <li>Create a project above and give it the name of your app.</li>
+            <li>Add its services: scan a folder, paste a compose file, or type them in.</li>
+            <li>Click a service in the graph to see what else breaks when it fails.</li>
+          </ol>
+        </section>
       )}
       {projects?.length > 0 && (
         <ul className="project-list">
           {projects.map((project) => (
             <li key={project.id}>
-              <Link to={`/projects/${project.id}`}>{project.name}</Link>
+              <Link to={`/projects/${project.id}`}>
+                <strong>{project.name}</strong>
+                <span className="muted small">Open the map</span>
+              </Link>
             </li>
           ))}
         </ul>

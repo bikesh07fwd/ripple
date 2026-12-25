@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { Brand } from './Brand.jsx';
 
 export function Layout({ children }) {
   const { user, logOut } = useAuth();
@@ -7,11 +8,11 @@ export function Layout({ children }) {
   return (
     <>
       <header className="topbar">
-        <Link to="/projects" className="brand">
-          Ripple
+        <Link to="/projects">
+          <Brand />
         </Link>
         <span className="topbar-user">{user.email}</span>
-        <button type="button" className="button-quiet" onClick={logOut}>
+        <button type="button" className="topbar-button" onClick={logOut}>
           Log out
         </button>
       </header>

@@ -26,7 +26,7 @@ export function ServiceList({ projectUrl, services, onChange }) {
   });
 
   return (
-    <section className="card">
+    <section className="card" id="services">
       <h2>Services</h2>
       <ErrorMessage error={remove.error} />
       <ul className="rows">

@@ -9,7 +9,7 @@ import { ServiceNode } from './ServiceNode.jsx';
 const nodeTypes = { service: ServiceNode };
 const edgeTypes = { dependency: DependencyLink };
 
-const LINK_COLOR = '#94a3b8';
+const LINK_COLOR = '#8b9da7';
 const FAILURE_COLOR = '#b91c1c';
 
 function createNodes(services, positions) {
@@ -101,7 +101,7 @@ export function DependencyGraph({ services, dependencies, simulation, onSelectSe
         fitView
         fitViewOptions={{ maxZoom: 1 }}
       >
-        <Background />
+        <Background color="#c3ced4" gap={22} />
         <Controls showInteractive={false} />
       </ReactFlow>
     </div>
