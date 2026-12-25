@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCompose } from '../../server/src/domain/composeParser.js';
+import { toComposeText } from '../src/utils/composeText.js';
 import { detectServices } from '../src/utils/detectServices.js';
 
 const file = (path, content) => ({
@@ -15,7 +16,7 @@ const nodeApp = (path, libraries, scripts = {}) =>
 
 // Reads the guess with the server's real parser, so we know that it can be imported.
 function detect(...files) {
-  const { services, dependencies } = parseCompose(detectServices('My Shop', files).yaml);
+  const { services, dependencies } = parseCompose(toComposeText(detectServices('My Shop', files)));
   return {
     services,
     links: dependencies.map(({ source, target, type }) => `${source} > ${target} (${type})`),
@@ -62,20 +63,11 @@ describe('detectServices', () => {
   it('does not guess which API a user interface uses when there are several', () => {
     const files = [nodeApp('web/', ['react']), nodeApp('users/', ['express']), nodeApp('orders/', ['express'])];
     expect(detect(...files).links).toEqual([]);
-    expect(detectServices('Shop', files).message).toMatch(/2 APIs/);
   });
 
-  it('prefers a compose file with links, but not one that only starts a database', () => {
-    const app = nodeApp('', ['express']);
-    const full = file('docker-compose.yml', 'services:\n  api:\n    depends_on: [db]\n  db: {}\n');
-    const databaseOnly = file('docker-compose.yml', 'services:\n  mongo:\n    image: mongo:8\n');
-
-    expect(detect(app, full).services).toEqual(['api', 'db']);
-    expect(detect(app, databaseOnly).services).toEqual(['My-Shop']);
-  });
-
-  it('returns null when there is nothing to find, or package.json is broken', () => {
-    expect(detectServices('Photos', [])).toBeNull();
-    expect(detectServices('Broken', [file('package.json', '{ oops')])).toBeNull();
+  it('finds nothing in an empty folder or a broken package.json', () => {
+    const nothing = { services: [], dependencies: [] };
+    expect(detectServices('Photos', [])).toEqual(nothing);
+    expect(detectServices('Broken', [file('package.json', '{ oops')])).toEqual(nothing);
   });
 });

@@ -1,5 +1,5 @@
-// Guesses the services of a project from its files. The result is docker-compose
-// text, so the user can correct it and the normal import can check and save it.
+// Guesses the services of a project with simple rules. Used only when the AI is
+// not available. Knows Node.js, Python and the libraries in this list.
 
 // If an app uses one of these libraries, or an address such as "redis://" in
 // .env.example, it depends on the service. Databases are guessed as hard links.
@@ -20,9 +20,9 @@ const BACKING_SERVICES = [
 ];
 
 const API_LIBRARIES = ['express', 'fastify', 'koa', 'hono', '@nestjs/core', 'fastapi', 'flask', 'django'];
+const MANIFESTS = ['package.json', 'requirements.txt', 'pyproject.toml'];
 const UI_LIBRARIES = ['react', 'vue', 'svelte', 'preact', '@angular/core', 'next', 'nuxt'];
 
-const isCompose = (file) => /^(docker-)?compose\.ya?ml$/.test(file.name);
 const hasAny = (clues, wanted) => wanted.some((name) => clues.has(name));
 
 function readPackageJson(text) {
@@ -48,11 +48,13 @@ function findClues({ name, text }) {
 
 // An app is a folder that has a list of libraries. Returns [{ folder, file, clues }].
 function findApps(files) {
-  const manifests = files.filter(({ name }) => name !== '.env.example' && !isCompose({ name }));
+  const manifests = files.filter(({ name }) => MANIFESTS.includes(name));
   const folders = [...new Set(manifests.map((file) => file.folder))].sort();
 
   return folders.flatMap((folder) => {
-    const inFolder = files.filter((file) => file.folder === folder && !isCompose(file));
+    const inFolder = files.filter(
+      (file) => file.folder === folder && [...MANIFESTS, '.env.example'].includes(file.name),
+    );
     const clues = new Set(inFolder.flatMap(findClues));
     const manifest = manifests.find((file) => file.folder === folder);
     const app = { folder, file: folder ? `${folder}/${manifest.name}` : manifest.name, clues };
@@ -80,34 +82,13 @@ function chooseName(folder, projectName, usedNames) {
   return name;
 }
 
-function toYaml(services) {
-  const lines = ['services:'];
-  for (const { name, comment, links } of services) {
-    lines.push(`  ${name}: # ${comment}`);
-    if (links.length > 0) lines.push('    depends_on:');
-    for (const { target, type } of links) {
-      lines.push(`      ${target}:`, `        required: ${type === 'hard'}`);
-    }
-  }
-  return `${lines.join('\n')}\n`;
-}
-
 /**
  * @param {string} projectName the name of the picked folder
  * @param {{ folder: string, name: string, text: string }[]} files
- * @returns {{ yaml: string, message: string } | null} null if nothing was found
+ * @returns {{ services: { name, why }[], dependencies: { source, target, type, why }[] }}
+ *   The same shape as the AI's answer.
  */
 export function detectServices(projectName, files) {
-  // A compose file with links is better than a guess. One without links often
-  // only starts a database for development, so it does not describe the project.
-  const compose = files
-    .filter((file) => isCompose(file) && /^\s*depends_on:/m.test(file.text))
-    .sort((a, b) => a.folder.length - b.folder.length)[0];
-  if (compose) {
-    const path = compose.folder ? `${compose.folder}/${compose.name}` : compose.name;
-    return { yaml: compose.text, message: `Found ${path} and used it as it is.` };
-  }
-
   const usedNames = new Set(BACKING_SERVICES.map(({ name }) => name));
   const apps = findApps(files).map((app) => ({
     ...app,
@@ -118,7 +99,6 @@ export function detectServices(projectName, files) {
       type,
     })),
   }));
-  if (apps.length === 0) return null;
 
   // A user interface needs its API. With several APIs we cannot know which one.
   const apis = apps.filter((app) => app.isApi);
@@ -130,14 +110,13 @@ export function detectServices(projectName, files) {
   const backing = BACKING_SERVICES.filter(({ name }) =>
     apps.some((app) => app.links.some((link) => link.target === name)),
   );
-  const services = [
-    ...apps.map(({ name, file, links }) => ({ name, comment: `from ${file}`, links })),
-    ...backing.map(({ name }) => ({ name, comment: 'guessed from a library or address', links: [] })),
-  ];
-
-  let message = `Guessed ${services.length} services from the libraries in your project. Check the links before you save.`;
-  if (apis.length > 1 && interfaces.length > 0) {
-    message += ` There are ${apis.length} APIs, so add the links from your user interface yourself.`;
-  }
-  return { yaml: toYaml(services), message };
+  return {
+    services: [
+      ...apps.map(({ name, file }) => ({ name, why: file })),
+      ...backing.map(({ name }) => ({ name, why: 'a known library or address' })),
+    ],
+    dependencies: apps.flatMap(({ name, links }) =>
+      links.map((link) => ({ source: name, ...link, why: 'guess' })),
+    ),
+  };
 }
