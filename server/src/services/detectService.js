@@ -34,7 +34,7 @@ async function askAi(model, prompt) {
       output: Output.object({ schema: aiAnswerSchema }),
       temperature: 0,
       reasoning: 'none', // "thinking" tokens cost the most and are not needed here
-      maxOutputTokens: 3000,
+      maxOutputTokens: 5000,
       maxRetries: 1,
       timeout: 45_000,
     });

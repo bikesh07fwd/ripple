@@ -14,7 +14,7 @@ What is a service:
 What is not a service: libraries that only run inside an app, build and test tools, shared code, a root folder that only starts other apps, CDNs, documentation links, secrets such as JWT_SECRET, and the address where the project itself is hosted.
 
 Rules:
-- "source" depends on "target". Use "hard" if the source cannot do its main job without the target, and "soft" if it still works but worse. A main database is usually hard. Cache, email, analytics and data feeds are usually soft.
+- "source" depends on "target". Use "hard" if the source cannot do its main job without the target, and "soft" if it still works but worse. A main database is usually hard. Cache, email, analytics and data feeds are usually soft. If an app supports 3 or more products for the same job, such as several AI providers, each of them is soft.
 - A website depends on its API, not on the API's database.
 - Check every library, variable and host. A library or key for a login, AI, payment or other online product means that product is a service.
 - Include something only if a clue shows it. Never invent.
