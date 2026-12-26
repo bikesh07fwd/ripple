@@ -64,6 +64,59 @@ const clickService = (name) => fireEvent.click(screen.getByRole('button', { name
 const reply = (serviceId) =>
   act(async () => simulations[serviceId].resolve(toSimulation(serviceId, serviceIds)));
 
+describe('AI summary', () => {
+  const SUMMARY = {
+    overview: 'A small shop.',
+    risks: [{ serviceId: 'b', name: 'b', down: 2, degraded: 0, problem: 'The shop stops.' }],
+    improvements: [{ title: 'Add a copy of b', detail: 'So one can fail.', services: ['b'] }],
+  };
+  // Radix tabs react to the mouse button going down, not to a click.
+  const openTab = (name) => fireEvent.mouseDown(screen.getByRole('tab', { name }));
+
+  it('is written when the user asks, and can start the simulation of a risk', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ summary: SUMMARY });
+    await openPage();
+    openTab('Summary');
+    expect(post).not.toHaveBeenCalled(); // opening the tab is free
+
+    clickService('Write a summary');
+    expect(await screen.findByText('Add a copy of b')).toBeTruthy();
+
+    clickService('Simulate this outage');
+    await reply('b');
+    expect(screen.getByText('If b goes down')).toBeTruthy();
+
+    openTab('Summary'); // still there
+    expect(screen.getByText('The shop stops.')).toBeTruthy();
+  });
+
+  it('disappears after an edit, because it may be wrong now', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue({ summary: SUMMARY });
+    await openPage();
+    openTab('Summary');
+    clickService('Write a summary');
+    await screen.findByText('A small shop.');
+
+    openTab('Services');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'd' } });
+    fireEvent.change(screen.getByLabelText('Owner'), { target: { value: 'Team' } });
+    await act(async () => clickService('Add service'));
+    openTab('Summary');
+
+    expect(screen.queryByText('A small shop.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Write a summary' })).toBeTruthy();
+  });
+
+  it('shows why it did not work', async () => {
+    vi.spyOn(api, 'post').mockRejectedValue(new Error('AI is not set up on this server'));
+    await openPage();
+    openTab('Summary');
+    clickService('Write a summary');
+
+    expect(await screen.findByText('AI is not set up on this server')).toBeTruthy();
+  });
+});
+
 describe('simulating an outage', () => {
   it('refreshes the project when a service was deleted in another tab', async () => {
     await openPage();

@@ -200,6 +200,7 @@
 
 button.tab {
   position: relative;
+  padding: 0 11px;
   min-height: 46px;
   border: 0;
   border-radius: 6px;
@@ -219,9 +220,9 @@ button.tab:focus-visible {
 
 .tab-line {
   position: absolute;
-  right: 12px;
+  right: 11px;
   bottom: -1px;
-  left: 12px;
+  left: 11px;
   height: 2px;
   background: var(--accent);
 }
@@ -421,6 +422,75 @@ button.risk-name:hover:not(:disabled) {
 
 button.risk-name svg {
   flex: none;
+}
+
+/* AI summary */
+.summary-start {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.summary-start svg {
+  color: var(--accent);
+}
+
+.summary-start button {
+  margin-top: 8px;
+}
+
+.summary h2 {
+  margin: 28px 0 4px;
+}
+
+.summary h3,
+.summary-start h2 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.summary ol {
+  padding-left: 20px;
+}
+
+.summary ol li::marker {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.summary li {
+  padding: 12px 0;
+}
+
+.summary li + li,
+.summary > p:last-child {
+  border-top: 1px solid var(--line-soft);
+}
+
+.summary > p:last-child {
+  margin-top: 14px;
+  padding-top: 14px;
+}
+
+.summary-service {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 9px;
+  margin-bottom: 4px;
+}
+
+.summary-counts {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+  font-size: 0.85rem;
+}
+
+.summary li .button-link {
+  margin-top: 6px;
+  font-size: 0.9rem;
 }
 
 /* Import */

@@ -1,10 +1,10 @@
 import * as Tabs from '@radix-ui/react-tabs';
 import { motion } from 'motion/react';
 
-const TABS = { impact: 'Impact', services: 'Services', links: 'Links' };
+const TABS = { impact: 'Impact', services: 'Services', links: 'Links', summary: 'Summary' };
 
 // The panel next to the graph. `children` has the content of each tab:
-// { impact, services, links }.
+// { impact, services, links, summary }.
 export function Inspector({ tab, onTabChange, children }) {
   return (
     <Tabs.Root className="inspector" value={tab} onValueChange={onTabChange}>

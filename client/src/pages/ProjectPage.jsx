@@ -14,6 +14,7 @@ import { Loading } from '../components/Loading.jsx';
 import { RiskTable } from '../components/RiskTable.jsx';
 import { ServiceList } from '../components/ServiceList.jsx';
 import { SimulationPanel } from '../components/SimulationPanel.jsx';
+import { SummaryPanel } from '../components/SummaryPanel.jsx';
 import { useProjects } from '../context/ProjectsContext.jsx';
 import { useAction } from '../hooks/useAction.js';
 import { hasSameServices } from '../utils/hasSameServices.js';
@@ -28,6 +29,7 @@ export function ProjectPage() {
   const [data, setData] = useState(null); // { project, services, dependencies, ranking }
   const [version, setVersion] = useState(0); // goes up on every load, see DependencyGraph
   const [simulation, setSimulation] = useState(null);
+  const [summary, setSummary] = useState(null); // { version, ...what the AI wrote }
   const [tab, setTab] = useState('impact');
   const latestRequest = useRef(0);
 
@@ -68,6 +70,13 @@ export function ProjectPage() {
       throw new Error('This project was changed somewhere else. It is up to date now, so please click again.');
     }
     setSimulation(result);
+  });
+
+  // Remembers which version of the project it is about, so that it disappears
+  // after an edit, also if the edit happened while the AI was still writing.
+  const summarize = useAction(async () => {
+    const result = await api.post(`${projectUrl}/summary`);
+    setSummary({ version, ...result.summary });
   });
 
   // The search (Ctrl+K) opens ?fail=<service id> to simulate that outage.
@@ -188,6 +197,15 @@ export function ProjectPage() {
               services={services}
               dependencies={dependencies}
               onChange={reloadAll}
+            />
+          ),
+          summary: (
+            <SummaryPanel
+              summary={summary?.version === version ? summary : null}
+              isPending={summarize.isPending}
+              error={summarize.error}
+              onCreate={() => summarize.run()}
+              onSelectService={simulate.run}
             />
           ),
         }}
