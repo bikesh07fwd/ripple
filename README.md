@@ -112,11 +112,11 @@ node -e "import('mongodb-memory-server-core').then(m => m.MongoMemoryServer.crea
 ## How the AI summary works
 
 1. The impact engine simulates every service failing. The AI does not calculate anything.
-2. The server sends service names, criticality, links and the 6 worst outages to the AI. Owners are not sent, because they can be names of people.
+2. The server sends service names, criticality, links and the worst outages to the AI. Owners are not sent, because they can be names of people.
 3. The answer is [cleaned](server/src/domain/projectSummary.js): a service that is not in the project is left out, and the numbers next to each risk come from the engine.
 4. The answer is saved. The same map gives the same summary for free, for up to 30 days. After an edit, you can ask for a new one.
 
-A summary needs `DEEPINFRA_API_KEY`, and it counts towards the same daily limits as a scan. In tests with 4 to 34 services, one took about 10 seconds and used under 1,700 tokens.
+A summary needs `DEEPINFRA_API_KEY`, and it counts towards the same daily limits as a scan. To keep it cheap, the prompt says each thing once (services that break the same others share one line) and the answer has word limits. In tests with 4 to 34 services, one summary used 500 to 700 tokens in total, cost $0.0002 to $0.0004 and took about 7 seconds.
 
 ## How the project scan works
 
@@ -192,7 +192,7 @@ cd server && npm test
 cd client && npm test
 ```
 
-- **Server (133 tests):** the impact engine, ranking, compose parser, AI scan and AI summary (with a fake AI, so tests are free), plus every API route against a real MongoDB running in memory. Every project route is tested with another user's account and with no login.
+- **Server (135 tests):** the impact engine, ranking, compose parser, AI scan and AI summary (with a fake AI, so tests are free), plus every API route against a real MongoDB running in memory. Every project route is tested with another user's account and with no login.
 - **Client (51 tests):** scanning a folder or a GitHub repository, including that no secrets are sent, old replies arriving late, changes made in another tab, expired logins, and links that avoid other boxes.
 
 The client tests also use the server's compose parser, so run `npm ci` in both folders first.

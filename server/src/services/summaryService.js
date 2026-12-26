@@ -18,7 +18,7 @@ export async function summarizeProject(userId, project) {
     instructions: SUMMARY_INSTRUCTIONS,
     prompt: buildSummaryPrompt({ projectName: project.name, services, dependencies, ranking }),
     schema: aiSummarySchema,
-    maxOutputTokens: 1500,
+    maxOutputTokens: 600,
     clean: (answer) => cleanSummary(answer, services.map(({ name }) => name)),
   });
 

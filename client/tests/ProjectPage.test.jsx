@@ -68,7 +68,7 @@ describe('AI summary', () => {
   const SUMMARY = {
     overview: 'A small shop.',
     risks: [{ serviceId: 'b', name: 'b', down: 2, degraded: 0, problem: 'The shop stops.' }],
-    improvements: [{ title: 'Add a copy of b', detail: 'So one can fail.', services: ['b'] }],
+    improvements: [{ title: 'Add a copy of b', detail: 'So one can fail.' }],
   };
   // Radix tabs react to the mouse button going down, not to a click.
   const openTab = (name) => fireEvent.mouseDown(screen.getByRole('tab', { name }));

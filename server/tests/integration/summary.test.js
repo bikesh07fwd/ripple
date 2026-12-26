@@ -14,7 +14,7 @@ const ANSWER = {
     { service: 'db', problem: 'The shop stops.' },
     { service: 'invented', problem: 'This service does not exist.' },
   ],
-  improvements: [{ title: 'Add a copy of db', detail: 'So one can fail.', services: ['db', 'invented'] }],
+  improvements: [{ title: 'Add a copy of db', detail: 'So one can fail.' }],
 };
 
 describe('AI summary', () => {
@@ -39,7 +39,7 @@ describe('AI summary', () => {
     expect(response.body.summary).toEqual({
       overview: 'A small shop. Its database is the weakest point.',
       risks: [{ serviceId: db.id, name: 'db', down: 1, degraded: 0, problem: 'The shop stops.' }],
-      improvements: [{ title: 'Add a copy of db', detail: 'So one can fail.', services: ['db'] }],
+      improvements: [{ title: 'Add a copy of db', detail: 'So one can fail.' }],
     });
   });
 
@@ -47,8 +47,8 @@ describe('AI summary', () => {
     await summarize();
     const prompt = JSON.stringify(model.doGenerateCalls[0].prompt);
 
-    expect(prompt).toContain('api (medium criticality) hard: db');
-    expect(prompt).toContain('db fails. Down: api. Degraded: none.');
+    expect(prompt).toContain('api - hard: db.');
+    expect(prompt).toContain('db -> down: api');
     expect(prompt).not.toContain('Team A');
   });
 

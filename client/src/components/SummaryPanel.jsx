@@ -52,11 +52,10 @@ export function SummaryPanel({ summary, isPending, error, onCreate, onSelectServ
 
       <h2>What to improve, most useful first</h2>
       <ol>
-        {summary.improvements.map(({ title, detail, services }) => (
+        {summary.improvements.map(({ title, detail }) => (
           <li key={title}>
             <h3>{title}</h3>
             <p>{detail}</p>
-            {services.length > 0 && <p className="muted small">For {services.join(', ')}</p>}
           </li>
         ))}
       </ol>

@@ -4,35 +4,21 @@
 // explains it. So the numbers on the page are always right.
 import { simulateOutage } from './impactEngine.js';
 
-const MAX_OUTAGES = 6; // the worst ones are enough for a summary
-const MAX_NAMES = 12; // in one line of the prompt
-const MAX_ITEMS = 5; // risks or improvements
+const MAX_OUTAGES = 4; // the worst ones are enough for a summary
+const MAX_NAMES = 8; // in one list of the prompt
+const MAX_ITEMS = 3; // risks or improvements
 
-export const SUMMARY_INSTRUCTIONS = `You review the service map of a software project for its developer.
-You get its services, their links, and the exact result of simulated outages.
-
-Reply with JSON only, in this shape:
-{"overview":"...","risks":[{"service":"postgres","problem":"..."}],"improvements":[{"title":"...","detail":"...","services":["postgres"]}]}
-
-- overview: 2 or 3 sentences. What the system seems to do, how it is built, and its weakest point.
-- risks: the 2 to 4 most serious services, worst first, only from the simulated outages. "problem" is 1 or 2 sentences: what users would notice and why it spreads. Use fewer if few outages affect others.
-- improvements: 2 to 4 changes, the most useful first. Each one solves a different problem. Leave out weak ideas. "title" is a short instruction. "detail" is 1 or 2 sentences: how to do it for these services, and which outage it makes smaller. "services" lists the names it is about.
-
-Rules:
-- Use only the services, links and outages below, with exactly the same names. Do not guess the names of teams or products that are not there.
-- Before you call a link hard or soft, check its type in the list.
-- The map does not show copies, caches or fallbacks that may already exist. Do not say that they are missing.
-- "hard" means the source stops without the target. "soft" means it still works, but worse.
-- Good improvements fit the map: a backup copy or automatic failover for a shared database, a cache or timeout with a fallback that turns a hard link into a soft one, a queue between two services, a second provider for an outside product. For an outside product, the developer controls only their own side.
-- Never suggest to skip or weaken a login, payment or security check during an outage.
-- The map can be incomplete or a link can have the wrong type. If one looks wrong or a part seems to be missing, say so as an improvement.
-- Do not write how many services are affected. The page shows the numbers.
-- Write simple, direct English for a developer. No introduction, no praise, no markdown.`;
+// Every word here and in the answer costs money, so both are short.
+export const SUMMARY_INSTRUCTIONS = `Review a software project's service map for its developer. Reply with JSON only:
+{"overview":"","risks":[{"service":"","problem":""}],"improvements":[{"title":"","detail":""}]}
+overview: what the system does and its weakest point, max 35 words.
+risks: max 3 from the outages, worst first. problem: what users notice and why, max 20 words.
+improvements: 3, each for a different problem, the first one for the worst risk. For example failover for a shared database, a cache or timeout that makes a hard link soft, a queue, a second provider. title: an instruction of 4 to 8 words, like "Add failover for postgres". detail: how to do it here, max 25 words.
+Rules: use only the given services and exact names. hard = stops without it, soft = works but worse. If a hard link looks wrong or a part seems missing, make that an improvement. The map does not show existing copies, caches or fallbacks, so do not call them missing. Never weaken a login, payment or security check. No counts. Simple English.`;
 
 function listNames(names) {
-  if (names.length === 0) return 'none';
   const shown = names.slice(0, MAX_NAMES).join(', ');
-  return names.length > MAX_NAMES ? `${shown} and ${names.length - MAX_NAMES} more` : shown;
+  return names.length > MAX_NAMES ? `${shown} +${names.length - MAX_NAMES} more` : shown;
 }
 
 /**
@@ -42,35 +28,44 @@ function listNames(names) {
 export function buildSummaryPrompt({ projectName, services, dependencies, ranking }) {
   // Always in the same order, so the same project gives the same prompt.
   const sorted = [...services].sort((a, b) => a.name.localeCompare(b.name));
-  const targetsOf = (id, linkType) => {
-    const targets = new Set(
-      dependencies.filter(({ source, type }) => source === id && type === linkType).map(({ target }) => target),
-    );
-    return sorted.filter((service) => targets.has(service.id)).map(({ name }) => name);
-  };
+  const namesWhere = (test) => sorted.filter(test).map(({ name }) => name);
+  const list = (label, names) => (names.length > 0 ? ` ${label}: ${names.join(', ')}.` : '');
 
-  const lines = [`Project: ${projectName}`, '', 'Services and what they depend on:'];
-  for (const { id, name, criticality } of sorted) {
-    const hard = targetsOf(id, 'hard');
-    const soft = targetsOf(id, 'soft');
-    const links = [
-      hard.length > 0 && `hard: ${hard.join(', ')}`,
-      soft.length > 0 && `soft: ${soft.join(', ')}`,
-    ].filter(Boolean);
-    lines.push(`- ${name} (${criticality} criticality) ${links.join('; ') || 'depends on nothing'}`);
+  // Services that need nothing are not listed here: they are in the list of
+  // the services that need them.
+  const lines = [`Project: ${projectName}`, 'Needs:'];
+  const linked = new Set(dependencies.flatMap(({ source, target }) => [source, target]));
+  for (const { id, name } of sorted) {
+    const needs = (type) =>
+      namesWhere((other) =>
+        dependencies.some((link) => link.source === id && link.target === other.id && link.type === type),
+      );
+    const line = list('hard', needs('hard')) + list('soft', needs('soft'));
+    if (line) lines.push(`${name} -${line}`);
   }
 
-  lines.push('', 'Simulated outages, worst first:');
-  const outages = ranking.filter(({ down, degraded }) => down + degraded > 0).slice(0, MAX_OUTAGES);
-  for (const { serviceId, name } of outages) {
+  const alone = namesWhere(({ id }) => !linked.has(id));
+  if (alone.length > 0) lines.push(`Not linked: ${alone.join(', ')}`);
+  const important = namesWhere(({ criticality }) => criticality === 'high');
+  if (important.length > 0) lines.push(`High criticality: ${important.join(', ')}`);
+
+  // Services that break exactly the same others share one line.
+  const outages = new Map(); // effect -> names of the services that cause it
+  for (const { serviceId, name, down, degraded } of ranking) {
+    if (down + degraded === 0) continue;
     const results = simulateOutage({ services, dependencies, failedServiceId: serviceId });
     const withStatus = (status) =>
-      sorted
-        .filter(({ id }) => id !== serviceId && results[id].status === status)
-        .map((service) => service.name);
-    lines.push(`- ${name} fails. Down: ${listNames(withStatus('down'))}. Degraded: ${listNames(withStatus('degraded'))}.`);
+      listNames(namesWhere(({ id }) => id !== serviceId && results[id].status === status));
+    const effect = [
+      down > 0 && `down: ${withStatus('down')}`,
+      degraded > 0 && `degraded: ${withStatus('degraded')}`,
+    ].filter(Boolean).join('; ');
+    outages.set(effect, [...(outages.get(effect) ?? []), name]);
   }
-  if (outages.length === 0) lines.push('- No outage affects another service.');
+  lines.push(outages.size > 0 ? 'Outages, worst first:' : 'No outage affects another service.');
+  for (const [effect, names] of [...outages].slice(0, MAX_OUTAGES)) {
+    lines.push(`${listNames(names)} -> ${effect}`);
+  }
   return lines.join('\n');
 }
 
@@ -88,11 +83,7 @@ export function cleanSummary(answer, serviceNames) {
       .map(({ service, problem }) => ({ service, problem: toText(problem, 500) }))
       .slice(0, MAX_ITEMS),
     improvements: answer.improvements
-      .map(({ title, detail, services }) => ({
-        title: toText(title, 120),
-        detail: toText(detail, 500),
-        services: [...new Set(services)].filter((name) => known.has(name)),
-      }))
+      .map(({ title, detail }) => ({ title: toText(title, 120), detail: toText(detail, 500) }))
       .filter(({ title }) => title)
       .slice(0, MAX_ITEMS),
   };
