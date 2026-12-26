@@ -82,6 +82,17 @@ describe('layoutGraph', () => {
     expect(findOverlaps(chain)).toEqual([]);
   });
 
+  it('puts 30 outside services in a grid instead of one long column', () => {
+    const outside = Array.from({ length: 30 }, (_, i) => `service${i}`);
+    const graph = toGraph([['cli', 'web'], ...outside.map((name) => ['web', name])]);
+    const { positions } = layoutGraph(graph.services, graph.dependencies);
+    const all = Object.values(positions);
+
+    expect(new Set(all.map(({ x, y }) => `${x},${y}`)).size).toBe(32);
+    expect(Math.max(...all.map(({ y }) => y)) - Math.min(...all.map(({ y }) => y))).toBeLessThan(900);
+    expect(findOverlaps(graph)).toEqual([]);
+  });
+
   it('places the services of a cycle', () => {
     const { positions } = layoutGraph(...Object.values(toGraph([['a', 'b'], ['b', 'a']])));
 
