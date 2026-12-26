@@ -1,6 +1,8 @@
+import { ShieldAlert } from 'lucide-react';
+
 export function GraphLegend() {
   return (
-    <ul className="legend">
+    <ul className="legend" aria-label="Legend">
       <li>An arrow points to the service that is needed</li>
       <li>
         <span className="line line-hard" /> Hard link
@@ -10,6 +12,9 @@ export function GraphLegend() {
       </li>
       <li>
         <span className="line line-failure" /> Spread the failure
+      </li>
+      <li>
+        <ShieldAlert size={13} aria-hidden="true" /> High criticality
       </li>
     </ul>
   );

@@ -49,9 +49,9 @@ beforeEach(() => {
   });
 });
 
-async function openPage() {
+async function openPage(url = '/projects/p1') {
   render(
-    <MemoryRouter initialEntries={['/projects/p1']}>
+    <MemoryRouter initialEntries={[url]}>
       <Routes>
         <Route path="/projects/:projectId" element={<ProjectPage />} />
       </Routes>
@@ -102,6 +102,13 @@ describe('simulating an outage', () => {
 
     expect(screen.getByText('If b goes down')).toBeTruthy();
     expect(screen.queryByText('a failed')).toBeNull();
+  });
+
+  it('starts with the outage that the search asked for', async () => {
+    await openPage('/projects/p1?fail=b');
+    await reply('b');
+
+    expect(screen.getByText('If b goes down')).toBeTruthy();
   });
 
   it('still shows the error of the latest click', async () => {

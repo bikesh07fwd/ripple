@@ -1,0 +1,269 @@
+/* The frame around every page: sidebar, search and dialogs. */
+.shell {
+  display: grid;
+  grid-template: minmax(0, 1fr) / 224px minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.main {
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 18px 12px 12px;
+  border-right: 1px solid var(--line-soft);
+}
+
+.sidebar-brand {
+  padding: 0 8px;
+  text-decoration: none;
+}
+
+.search-button {
+  justify-content: flex-start;
+  color: var(--muted);
+  font-weight: 450;
+}
+
+.search-button kbd {
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: inherit;
+  font-size: 0.77rem;
+}
+
+.sidebar-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sidebar-nav ul {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.sidebar-nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.sidebar-nav a:hover {
+  color: var(--text);
+}
+
+.sidebar-nav a:focus-visible {
+  outline-offset: -2px;
+}
+
+.sidebar-nav a.active {
+  background: var(--raised);
+  color: var(--text);
+  font-weight: 550;
+}
+
+.sidebar-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-count {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-user {
+  display: grid;
+  justify-items: start;
+  padding: 12px 8px 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.87rem;
+}
+
+.sidebar-user span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-user button {
+  margin-left: -14px;
+}
+
+/* On a small screen the sidebar becomes a bar at the top. */
+@media (max-width: 1080px) {
+  .shell {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .main {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .sidebar {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .search-button {
+    margin-left: auto;
+  }
+
+  .search-button kbd,
+  .sidebar-nav,
+  .sidebar-user span {
+    display: none;
+  }
+
+  .sidebar-user {
+    padding: 0;
+    border: 0;
+  }
+
+  .sidebar-user button {
+    margin: 0;
+  }
+}
+
+/* Dialog, search and toasts */
+[data-sonner-toaster] {
+  --normal-bg: var(--raised);
+  --normal-border: var(--line);
+  --normal-text: var(--text);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgb(3 10 13 / 0.7);
+  animation: appear 0.15s;
+}
+
+.dialog,
+.command {
+  position: fixed;
+  left: 50%;
+  z-index: 21;
+  width: min(440px, calc(100vw - 32px));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
+  transform: translateX(-50%);
+  animation: appear 0.15s;
+}
+
+.dialog {
+  top: 30%;
+  padding: 22px;
+}
+
+.dialog p {
+  margin-top: 8px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.command {
+  top: 14%;
+  width: min(600px, calc(100vw - 32px));
+  overflow: hidden;
+}
+
+.command [cmdk-input] {
+  min-height: 56px;
+  padding: 0 18px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  font-size: 1.05rem;
+}
+
+.command [cmdk-list] {
+  max-height: min(420px, 60vh);
+  padding: 8px;
+  overflow-y: auto;
+}
+
+.command [cmdk-group-heading] {
+  padding: 10px 10px 4px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.command [cmdk-item] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.command [cmdk-item][data-selected='true'] {
+  background: var(--raised);
+}
+
+.command [cmdk-item] svg {
+  flex: none;
+}
+
+.command [cmdk-empty] {
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.command-note {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

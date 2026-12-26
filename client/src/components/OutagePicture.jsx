@@ -1,33 +1,40 @@
-// A small drawing of an outage for the login page: the database fails, two
-// services go down with it, and one only gets worse.
-const BOXES = [
-  { x: 10, y: 95, name: 'web', status: 'degraded' },
-  { x: 150, y: 35, name: 'payments', status: 'down' },
-  { x: 150, y: 155, name: 'orders', status: 'down' },
-  { x: 300, y: 95, name: 'postgres', status: 'origin' },
-];
-const LABEL = { degraded: 'Degraded', down: 'Down', origin: 'Fails first' };
+import { useEffect, useState } from 'react';
+import { MiniGraph } from './MiniGraph.jsx';
 
+const NAMES = ['web', 'gateway', 'auth', 'orders', 'payments', 'postgres', 'redis', 'rabbitmq'];
+const SERVICES = NAMES.map((name) => ({ id: name, name }));
+const LINKS = [
+  ['web', 'gateway', 'hard'],
+  ['gateway', 'auth', 'hard'],
+  ['gateway', 'orders', 'hard'],
+  ['auth', 'postgres', 'hard'],
+  ['auth', 'redis', 'soft'],
+  ['orders', 'payments', 'soft'],
+  ['orders', 'rabbitmq', 'soft'],
+  ['payments', 'postgres', 'hard'],
+].map(([source, target, type]) => ({ id: `${source}-${target}`, source, target, type }));
+
+// What the impact engine says for three outages. `hop` is the distance from the
+// failure, so each step appears a little later.
+const down = (hop) => ({ status: 'down', hop });
+const degraded = (hop) => ({ status: 'degraded', hop });
+const OUTAGES = [
+  {
+    postgres: down(0), auth: down(1), payments: down(1), gateway: down(2), orders: degraded(2), web: down(3),
+  },
+  { rabbitmq: down(0), orders: degraded(1), gateway: degraded(2), web: degraded(3) },
+  { redis: down(0), auth: degraded(1), gateway: degraded(2), web: degraded(3) },
+];
+
+// The login page picture. It plays one outage after another.
 export function OutagePicture() {
-  return (
-    <svg className="picture" viewBox="0 0 420 250" aria-hidden="true">
-      <circle className="picture-ring" cx="355" cy="121" r="70" />
-      <circle className="picture-ring picture-ring-late" cx="355" cy="121" r="70" />
-      <path className="picture-soft" d="M 120,121 C 135,121 135,61 150,61" />
-      <path className="picture-soft" d="M 120,121 C 135,121 135,181 150,181" />
-      <path className="picture-hard" d="M 260,61 C 280,61 280,121 300,121" />
-      <path className="picture-hard" d="M 260,181 C 280,181 280,121 300,121" />
-      {BOXES.map(({ x, y, name, status }) => (
-        <g key={name} className={`picture-${status}`} transform={`translate(${x} ${y})`}>
-          <rect width="110" height="52" rx="8" />
-          <text x="12" y="22" className="picture-name">
-            {name}
-          </text>
-          <text x="12" y="40" className="picture-status">
-            {LABEL[status]}
-          </text>
-        </g>
-      ))}
-    </svg>
-  );
+  const [step, setStep] = useState(1);
+  useEffect(() => {
+    const timer = setInterval(() => setStep((current) => current + 1), 2600);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Every second step shows the healthy system.
+  const statuses = step % 2 === 1 ? OUTAGES[((step - 1) / 2) % OUTAGES.length] : {};
+  return <MiniGraph services={SERVICES} dependencies={LINKS} statuses={statuses} label="A failure spreading through connected services" />;
 }

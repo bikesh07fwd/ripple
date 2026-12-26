@@ -31,11 +31,13 @@ export function LoginPage() {
     <main className="login">
       <section className="login-intro">
         <Brand />
-        <OutagePicture />
         <div>
           <p className="login-headline">See what else breaks when one service goes down.</p>
-          <p>Map your services, pick one to fail, and find out who is affected and why.</p>
+          <p className="muted">
+            Map your services, pick one to fail, and find out who is affected and why.
+          </p>
         </div>
+        <OutagePicture />
       </section>
 
       <div className="login-form">

@@ -1,0 +1,367 @@
+/* Colours, text, buttons and forms. The other files only use these colours. */
+:root {
+  color-scheme: dark;
+  --bg: #0b171d;
+  --canvas: #0d1b22;
+  --panel: #11222a;
+  --raised: #172c36;
+  --line: #28444f;
+  --line-soft: #1a3039;
+  --text: #e8f1f4;
+  --muted: #94adb8;
+  --accent: #6fd3e7;
+  --on-accent: #06222b;
+  --down: #ff7a6e;
+  --down-solid: #ff6b5e;
+  --down-soft: #3a1f22;
+  --degraded: #f7b84b;
+  --degraded-soft: #35291a;
+  --ok: #5fd39a;
+  --radius: 10px;
+  --step: 0.32s; /* time for a failure to reach the next service */
+
+  font-family: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+h1 {
+  font-size: 1.75rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 1.05rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+h3 {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+a {
+  color: var(--accent);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Buttons */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+button:hover:not(:disabled),
+.button:hover {
+  border-color: #3d6270;
+  background: #1d3742;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button.button-primary,
+.button.button-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button.button-primary:hover:not(:disabled),
+.button.button-primary:hover {
+  border-color: #97e3f2;
+  background: #97e3f2;
+}
+
+button.button-danger-solid {
+  border-color: var(--down-solid);
+  background: var(--down-solid);
+  color: #2b0805;
+}
+
+button.button-danger-solid:hover {
+  border-color: #ff8f85;
+  background: #ff8f85;
+}
+
+button.button-quiet,
+button.button-icon {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+button.button-quiet:hover:not(:disabled),
+button.button-icon:hover:not(:disabled) {
+  background: var(--raised);
+  color: var(--text);
+}
+
+button.button-icon {
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+}
+
+button.button-link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Forms */
+label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.87rem;
+  font-weight: 550;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+
+::placeholder {
+  color: #7b959f;
+  opacity: 1;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+/* Messages */
+.message {
+  padding: 11px 14px;
+  border: 1px solid;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.message ul {
+  margin-top: 6px;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.message button {
+  margin-top: 10px;
+}
+
+.message-error {
+  border-color: #7c3733;
+  background: var(--down-soft);
+}
+
+.message-warning {
+  border-color: #6d5427;
+  background: var(--degraded-soft);
+}
+
+.message-info {
+  border-color: #28596a;
+  background: #11303b;
+}
+
+/* Rows of services and links */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.row-main {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--raised);
+}
+
+.link-names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 7px;
+}
+
+.link-names svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.link-names strong {
+  font-weight: 550;
+}
+
+.tag,
+.action {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.tag-soft {
+  border-style: dashed;
+}
+
+.action {
+  border: 0;
+  padding: 0;
+}
+
+.action-add {
+  color: var(--ok);
+}
+
+.action-conflict,
+.conflict-note {
+  color: var(--degraded);
+}
+
+.conflict-note {
+  font-size: 0.85rem;
+}
+
+/* Loading */
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 56px 16px;
+  color: var(--muted);
+}
+
+.rings {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.rings i {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  animation: ring 1.8s linear infinite;
+}
+
+.rings i:nth-child(2) {
+  animation-delay: -0.6s;
+}
+
+.rings i:nth-child(3) {
+  animation-delay: -1.2s;
+}
+
+@keyframes ring {
+  from {
+    opacity: 1;
+    transform: scale(0.15);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}

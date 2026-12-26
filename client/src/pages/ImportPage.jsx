@@ -1,8 +1,12 @@
+import { ArrowLeft, FolderOpen } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import { api } from '../api/client.js';
 import { ErrorMessage } from '../components/ErrorMessage.jsx';
 import { ImportPreview } from '../components/ImportPreview.jsx';
+import { Loading } from '../components/Loading.jsx';
+import { useProjects } from '../context/ProjectsContext.jsx';
 import { useAction } from '../hooks/useAction.js';
 import { collectClues } from '../utils/collectClues.js';
 import { findComposeFile, toComposeText } from '../utils/composeText.js';
@@ -12,22 +16,28 @@ import { readProjectFolder } from '../utils/readProjectFolder.js';
 // ?raw asks Vite for the file's text.
 import sampleYaml from '../sample/docker-compose.yml?raw';
 
+const EXAMPLE_REPOS = ['excalidraw/excalidraw', 'mckaywrigley/chatbot-ui', 'dubinc/dub'];
+
 export function ImportPage() {
   const { projectId } = useParams();
   const navigate = useNavigate();
+  const { reloadProjects } = useProjects();
   const projectUrl = `/projects/${projectId}`;
 
   const [repoAddress, setRepoAddress] = useState('');
   const [yaml, setYaml] = useState('');
   const [preview, setPreview] = useState(null);
   const [scanMessage, setScanMessage] = useState(null);
+  const [scanStage, setScanStage] = useState(''); // what a running scan does now
 
   const check = useAction(async (text) => {
     setPreview(null);
     setPreview(await api.post(`${projectUrl}/import/preview`, { yaml: text }));
   });
   const save = useAction(async () => {
-    await api.post(`${projectUrl}/import`, { yaml });
+    const added = await api.post(`${projectUrl}/import`, { yaml });
+    toast.success(`${added.servicesAdded} services and ${added.dependenciesAdded} links imported`);
+    reloadProjects();
     navigate(projectUrl);
   });
 
@@ -44,10 +54,12 @@ export function ImportPage() {
       throw error;
     }
 
+    setScanStage(`Reading ${folder.name}…`);
     await showServices(folder.name, await readProjectFolder(folder));
   });
 
   const scanRepo = useAction(async () => {
+    setScanStage('Reading the repository from GitHub…');
     const { name, files } = await readGithubRepo(repoAddress);
     await showServices(name, files);
   });
@@ -77,6 +89,7 @@ export function ImportPage() {
     let found = { services: [] };
     let message = 'Found by AI from the names in your project.';
     if (clues) {
+      setScanStage(`AI is working out the services of ${name}…`);
       try {
         found = await api.post(`${projectUrl}/import/detect`, clues);
       } catch (error) {
@@ -112,80 +125,117 @@ export function ImportPage() {
   const hasNewItems =
     preview && [...preview.services, ...preview.dependencies].some(({ action }) => action === 'add');
 
+  const isScanning = scanFolder.isPending || scanRepo.isPending;
+
   return (
-    <>
+    <div className="page">
       <div className="page-header">
         <div>
-          <Link to={projectUrl} className="small">
-            ← Back to project
+          <Link to={projectUrl} className="back-link">
+            <ArrowLeft size={15} aria-hidden="true" /> Back to project
           </Link>
           <h1>Import services</h1>
         </div>
       </div>
 
-      <section className="card">
-        <h2>Find services with AI</h2>
-        <div className="two-columns">
-          <div className="scan-option">
-            <h3>From your computer</h3>
-            <p className="muted small">Choose the main folder of a project. It is not uploaded.</p>
-            <button
-              type="button"
-              className="button-primary"
-              disabled={isBusy}
-              onClick={() => scanFolder.run()}
-            >
-              {scanFolder.isPending ? 'Scanning…' : 'Choose a folder'}
+      <section className="scan">
+        <form onSubmit={handleRepoSubmit}>
+          <label htmlFor="repo">Address of a public repository</label>
+          <div className="scan-row">
+            <input
+              id="repo"
+              value={repoAddress}
+              onChange={(event) => setRepoAddress(event.target.value)}
+              placeholder="https://github.com/owner/repo"
+              required
+            />
+            <button type="submit" className="button-primary" disabled={isBusy}>
+              {scanRepo.isPending ? 'Scanning…' : 'Scan repository'}
             </button>
-            <ErrorMessage error={scanFolder.error} />
           </div>
-          <form className="scan-option" onSubmit={handleRepoSubmit}>
-            <h3>From GitHub</h3>
-            <div className="form-row">
-              <label>
-                Address of a public repository
-                <input
-                  value={repoAddress}
-                  onChange={(event) => setRepoAddress(event.target.value)}
-                  placeholder="https://github.com/owner/repo"
-                  required
-                />
-              </label>
-              <button type="submit" className="button-primary" disabled={isBusy}>
-                {scanRepo.isPending ? 'Scanning…' : 'Scan repository'}
+          <div className="examples">
+            <span className="muted small">Try</span>
+            {EXAMPLE_REPOS.map((repo) => (
+              <button
+                key={repo}
+                type="button"
+                className="chip"
+                disabled={isBusy}
+                onClick={() => setRepoAddress(repo)}
+              >
+                {repo}
               </button>
-            </div>
-            <ErrorMessage error={scanRepo.error} />
-          </form>
+            ))}
+          </div>
+        </form>
+        <div className="scan-folder">
+          <p>Or scan a project on this computer. It is not uploaded.</p>
+          <button type="button" disabled={isBusy} onClick={() => scanFolder.run()}>
+            <FolderOpen size={16} aria-hidden="true" />
+            {scanFolder.isPending ? 'Scanning…' : 'Choose a folder'}
+          </button>
         </div>
-        <p className="muted small">
+        <ErrorMessage error={scanRepo.error ?? scanFolder.error} />
+        <p className="muted small scan-note">
           Only names are sent to the AI (DeepInfra): folders, libraries, environment variables and
-          web hosts. Code and the values of variables are not sent, and .env is never opened. Scan a
-          second project to link it to the first.
+          web hosts. Code and the values of variables are not sent, and .env is never opened.
         </p>
       </section>
-      {scanMessage && (
-        <p className="message message-info" role="status">
-          {scanMessage}
-        </p>
-      )}
 
-      <div className="two-columns">
-        <form className="card" onSubmit={handleSubmit}>
-          <div className="card-header">
-            <h2>1. Your services</h2>
+      <div className="import-columns">
+        <section className="review">
+          {scanMessage && (
+            <p className="message message-info" role="status">
+              {scanMessage}
+            </p>
+          )}
+          {preview ? (
+            <>
+              <div className="review-bar">
+                <p>
+                  {hasNewItems
+                    ? 'Check the map, then save it.'
+                    : 'Everything in this file is already in the project. There is nothing to add.'}
+                </p>
+                {hasNewItems && (
+                  <button
+                    type="button"
+                    className="button-primary"
+                    disabled={save.isPending}
+                    onClick={() => save.run()}
+                  >
+                    {save.isPending ? 'Importing…' : 'Import into project'}
+                  </button>
+                )}
+              </div>
+              <ErrorMessage error={save.error} />
+              <ImportPreview preview={preview} />
+            </>
+          ) : (
+            <div className="review-empty">
+              {isScanning ? (
+                <Loading text={scanStage} />
+              ) : (
+                <p className="muted">
+                  The map of what will be imported shows here. Nothing is saved until you confirm.
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+
+        <form className="editor" onSubmit={handleSubmit}>
+          <div className="editor-bar">
+            <h2>docker-compose.yml</h2>
             <button
               type="button"
+              className="button-quiet"
               disabled={isBusy}
               onClick={() => changeYaml(sampleYaml)}
             >
               Load sample
             </button>
           </div>
-          <p className="muted small">
-            Paste a docker-compose.yml, or edit what the scan found. Up to 100 KB, 200 services and 1,000 links. Links are hard unless depends_on has “required:
-            false”.
-          </p>
           <textarea
             aria-label="docker-compose.yml"
             value={yaml}
@@ -193,44 +243,21 @@ export function ImportPage() {
             disabled={isBusy}
             placeholder={'services:\n  web:\n    depends_on:\n      - api'}
             spellCheck={false}
-            rows={24}
+            rows={18}
             required
           />
-          <ErrorMessage error={check.error} />
-          <button
-            type="submit"
-            className="button-primary"
-            disabled={isBusy}
-          >
-            {check.isPending ? 'Checking…' : 'Preview import'}
-          </button>
+          <div className="editor-foot">
+            <p className="muted small">
+              Paste your own file, or edit what a scan found. Links are hard unless depends_on has
+              “required: false”. Up to 100 KB, 200 services and 1,000 links.
+            </p>
+            <ErrorMessage error={check.error} />
+            <button type="submit" disabled={isBusy}>
+              {check.isPending ? 'Checking…' : 'Preview import'}
+            </button>
+          </div>
         </form>
-
-        <section className="card">
-          <h2>2. Check and save</h2>
-          {!preview && (
-            <p className="muted">The preview will show here. Nothing is saved until you confirm.</p>
-          )}
-          {preview && (
-            <>
-              <ImportPreview preview={preview} />
-              <ErrorMessage error={save.error} />
-              {hasNewItems ? (
-                <button
-                  type="button"
-                  className="button-primary"
-                  disabled={save.isPending}
-                  onClick={() => save.run()}
-                >
-                  {save.isPending ? 'Importing…' : 'Import into project'}
-                </button>
-              ) : (
-                <p>Everything in this file is already in the project. There is nothing to add.</p>
-              )}
-            </>
-          )}
-        </section>
       </div>
-    </>
+    </div>
   );
 }

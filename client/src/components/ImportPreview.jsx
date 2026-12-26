@@ -1,3 +1,8 @@
+import { ArrowRight } from 'lucide-react';
+import { useMemo } from 'react';
+import { MiniGraph } from './MiniGraph.jsx';
+import { ServiceIcon } from './ServiceIcon.jsx';
+
 const ACTION_LABEL = { add: '+ Add', skip: 'Already exists', conflict: '! Conflict' };
 
 function ActionLabel({ action }) {
@@ -8,6 +13,15 @@ function ActionLabel({ action }) {
 export function ImportPreview({ preview }) {
   const { services, dependencies } = preview;
   const conflicts = dependencies.filter((link) => link.action === 'conflict');
+
+  // Nothing is saved yet, so there are no ids. Names are unique in a file.
+  const graph = useMemo(
+    () => ({
+      services: services.map(({ name }) => ({ id: name, name })),
+      dependencies: dependencies.map((link) => ({ ...link, id: `${link.source}>${link.target}` })),
+    }),
+    [services, dependencies],
+  );
 
   return (
     <>
@@ -22,33 +36,52 @@ export function ImportPreview({ preview }) {
         </div>
       )}
 
-      <h3>Services ({services.length})</h3>
-      <ul className="rows">
-        {services.map(({ name, action }) => (
-          <li key={name} className="row">
-            <span className="row-main">{name}</span>
-            <ActionLabel action={action} />
-          </li>
-        ))}
-      </ul>
+      {services.length > 0 && (
+        <div className="review-graph">
+          <MiniGraph {...graph} label="Map of the services in this file" />
+        </div>
+      )}
 
-      <h3>Dependencies ({dependencies.length})</h3>
-      {dependencies.length === 0 && <p className="muted">This file has no depends_on entries.</p>}
-      <ul className="rows">
-        {dependencies.map(({ source, target, type, action, existingType }) => (
-          <li key={`${source}>${target}`} className="row">
-            <span className="row-main">
-              {source} depends on {target} <span className="tag">{type}</span>
-              {action === 'conflict' && (
-                <span className="conflict-note">
-                  The file says {type}, the project says {existingType}. Keeping {existingType}.
+      <div className="review-lists">
+        <div>
+          <h3>Services ({services.length})</h3>
+          <ul className="rows">
+            {services.map(({ name, action }) => (
+              <li key={name} className="row">
+                <span className="row-icon">
+                  <ServiceIcon name={name} size={16} />
                 </span>
-              )}
-            </span>
-            <ActionLabel action={action} />
-          </li>
-        ))}
-      </ul>
+                <span className="row-main">{name}</span>
+                <ActionLabel action={action} />
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h3>Dependencies ({dependencies.length})</h3>
+          {dependencies.length === 0 && (
+            <p className="muted">This file has no depends_on entries.</p>
+          )}
+          <ul className="rows">
+            {dependencies.map(({ source, target, type, action, existingType }) => (
+              <li key={`${source}>${target}`} className="row">
+                <span className="row-main">
+                  <span className="link-names">
+                    {source} <ArrowRight size={14} role="img" aria-label="depends on" /> {target}
+                  </span>
+                  {action === 'conflict' && (
+                    <span className="conflict-note">
+                      The file says {type}, the project says {existingType}. Keeping {existingType}.
+                    </span>
+                  )}
+                </span>
+                <span className={`tag tag-${type}`}>{type}</span>
+                <ActionLabel action={action} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </>
   );
 }

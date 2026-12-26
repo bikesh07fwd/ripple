@@ -9,8 +9,9 @@ import { ServiceNode } from './ServiceNode.jsx';
 const nodeTypes = { service: ServiceNode };
 const edgeTypes = { dependency: DependencyLink };
 
-const LINK_COLOR = '#8b9da7';
-const FAILURE_COLOR = '#b91c1c';
+const LINK_COLOR = '#41616f';
+const FAILURE_COLOR = '#ff6b5e';
+const FIT_PADDING = { x: 28, top: 60, bottom: 28 }; // pixels, with room for the legend
 
 function createNodes(services, positions) {
   return services.map((service) => ({
@@ -33,6 +34,11 @@ function getFailureLinks(results) {
   return links;
 }
 
+// How many steps the failure needed to reach a service: 0 for the failed one.
+function getHop(simulation, serviceId) {
+  return Math.max(0, (simulation?.results[serviceId]?.path.length ?? 0) - 1);
+}
+
 /**
  * `simulation` is null until the user simulates an outage.
  *
@@ -50,6 +56,7 @@ export function DependencyGraph({ services, dependencies, simulation, onSelectSe
       ...node.data,
       status: simulation?.results[node.id].status,
       isFailed: simulation?.failedServiceId === node.id,
+      hop: getHop(simulation, node.id),
     },
   }));
 
@@ -74,13 +81,18 @@ export function DependencyGraph({ services, dependencies, simulation, onSelectSe
       source,
       target,
       type: 'dependency',
-      data: { bends: movedIds.has(source) || movedIds.has(target) ? [] : layout.bends[id] },
+      data: {
+        bends: movedIds.has(source) || movedIds.has(target) ? [] : layout.bends[id],
+        carriedFailure,
+        hop: getHop(simulation, source),
+      },
       markerEnd: { type: MarkerType.ArrowClosed, color },
       style: {
         stroke: color,
-        strokeWidth: carriedFailure ? 2.5 : 1.5,
+        strokeWidth: carriedFailure ? 2 : 1.5,
         strokeDasharray: type === 'soft' ? '6 5' : undefined,
-        opacity: simulation && !carriedFailure ? 0.45 : 1,
+        opacity: simulation && !carriedFailure ? 0.35 : 1,
+        '--hop': getHop(simulation, source),
       },
     };
   });
@@ -94,14 +106,14 @@ export function DependencyGraph({ services, dependencies, simulation, onSelectSe
         edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onNodeClick={(event, node) => onSelectService(node.id)}
-        forceColorMode="light" // the default follows the computer, but our page is always light
+        forceColorMode="dark" // the default follows the computer, but our page is always dark
         nodesConnectable={false}
         deleteKeyCode={null}
-        minZoom={0.2}
+        minZoom={0.15}
         fitView
-        fitViewOptions={{ maxZoom: 1 }}
+        fitViewOptions={{ maxZoom: 1.1, padding: FIT_PADDING }}
       >
-        <Background color="#c3ced4" gap={22} />
+        <Background color="#27434f" gap={24} size={1.2} />
         <Controls showInteractive={false} />
       </ReactFlow>
     </div>

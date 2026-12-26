@@ -1,3 +1,4 @@
+import { ArrowRight, X } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api/client.js';
 import { useAction } from '../hooks/useAction.js';
@@ -33,25 +34,28 @@ export function DependencyList({ projectUrl, services, dependencies, onChange })
   ));
 
   return (
-    <section className="card">
-      <h2>Dependencies</h2>
+    <section>
       <ErrorMessage error={remove.error} />
       {dependencies.length === 0 && <p className="muted">No dependencies yet.</p>}
       <ul className="rows">
         {dependencies.map(({ id, source, target, type }) => (
           <li key={id} className="row">
             <span className="row-main">
-              <strong>{nameById.get(source)}</strong> depends on{' '}
-              <strong>{nameById.get(target)}</strong> <span className="tag">{type}</span>
+              <span className="link-names">
+                <strong>{nameById.get(source)}</strong>
+                <ArrowRight size={14} role="img" aria-label="depends on" />
+                <strong>{nameById.get(target)}</strong>
+              </span>
             </span>
+            <span className={`tag tag-${type}`}>{type}</span>
             <button
               type="button"
               aria-label={`Remove link from ${nameById.get(source)} to ${nameById.get(target)}`}
-              className="button-danger"
+              className="button-icon"
               disabled={remove.isPending}
               onClick={() => remove.run(id)}
             >
-              Remove
+              <X size={15} aria-hidden="true" />
             </button>
           </li>
         ))}
