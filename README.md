@@ -15,6 +15,7 @@ Small teams often don't know which services depend on each other until something
 - **Outage simulation:** click a service to see which others are down, degraded or unaffected, the owners affected, and the path the failure took.
 - **Search:** press Ctrl+K to open any project, or to take down any service in any project.
 - **Risk ranking:** Ripple simulates every service failing and ranks them by how much each one breaks.
+- **AI summary:** explains the system, its biggest risks and what to improve first.
 
 ![Import preview with a hard/soft conflict](docs/images/import.png)
 
@@ -108,6 +109,15 @@ cd server
 node -e "import('mongodb-memory-server-core').then(m => m.MongoMemoryServer.create({ instance: { port: 27017 } })).then(() => console.log('MongoDB ready'))"
 ```
 
+## How the AI summary works
+
+1. The impact engine simulates every service failing. The AI does not calculate anything.
+2. The server sends service names, criticality, links and the 6 worst outages to the AI. Owners are not sent, because they can be names of people.
+3. The answer is [cleaned](server/src/domain/projectSummary.js): a service that is not in the project is left out, and the numbers next to each risk come from the engine.
+4. The answer is saved. The same map gives the same summary for free, for up to 30 days. After an edit, you can ask for a new one.
+
+A summary needs `DEEPINFRA_API_KEY`, and it counts towards the same daily limits as a scan. In tests with 4 to 34 services, one took about 10 seconds and used under 1,700 tokens.
+
 ## How the project scan works
 
 1. The browser reads the folder, or [downloads the useful files](client/src/utils/readGithubRepo.js) of a public GitHub repository. Nothing is cloned. It never opens `.env`, and it skips folders such as `node_modules`.
@@ -118,7 +128,7 @@ node -e "import('mongodb-memory-server-core').then(m => m.MongoMemoryServer.crea
 
 If the AI fails, or the server has no key, [simple rules](client/src/utils/detectServices.js) are used instead and the page says so.
 
-**What keeps the cost low:** the input is only names (about 600 tokens for the projects we tried), the model's "thinking" is off, the same project is answered from the database for 30 days, and there is a daily limit (20 scans per user, 500 in total). The small projects we measured cost $0.0003 to $0.0005 per scan. A very large one ([Dub](https://github.com/dubinc/dub), 33 services) cost $0.002.
+**What keeps the cost low:** the input is only names (about 600 tokens for the projects we tried), the model's "thinking" is off, the same project is answered from the database for 30 days, and there is a daily limit (20 AI requests per user, 500 in total). The small projects we measured cost $0.0003 to $0.0005 per scan. A very large one ([Dub](https://github.com/dubinc/dub), 33 services) cost $0.002.
 
 To turn it on, add a [DeepInfra](https://deepinfra.com) key to `server/.env` as `DEEPINFRA_API_KEY`.
 
@@ -145,6 +155,7 @@ All paths start with `/api`. Everything except `/auth` needs the header `Authori
 | POST | `/projects/:projectId/import/preview` | Check a compose file without saving |
 | POST | `/projects/:projectId/import` | Import a compose file |
 | GET | `/projects/:projectId/risk-ranking` | Rank services by impact |
+| POST | `/projects/:projectId/summary` | Get an AI summary of the risks and improvements |
 
 Every error looks like this:
 
@@ -181,8 +192,8 @@ cd server && npm test
 cd client && npm test
 ```
 
-- **Server (128 tests):** the impact engine, ranking, compose parser and AI scan (with a fake AI, so tests are free), plus every API route against a real MongoDB running in memory. Every project route is tested with another user's account and with no login.
-- **Client (48 tests):** scanning a folder or a GitHub repository, including that no secrets are sent, old replies arriving late, changes made in another tab, expired logins, and links that avoid other boxes.
+- **Server (133 tests):** the impact engine, ranking, compose parser, AI scan and AI summary (with a fake AI, so tests are free), plus every API route against a real MongoDB running in memory. Every project route is tested with another user's account and with no login.
+- **Client (51 tests):** scanning a folder or a GitHub repository, including that no secrets are sent, old replies arriving late, changes made in another tab, expired logins, and links that avoid other boxes.
 
 The client tests also use the server's compose parser, so run `npm ci` in both folders first.
 
@@ -231,7 +242,7 @@ In production, Express also serves the built client, so you need only one web se
    | `NODE_VERSION` | `24.19.0` |
    | `MONGODB_URI` | your Atlas connection string |
    | `JWT_SECRET` | a new long random value |
-   | `DEEPINFRA_API_KEY` | optional, for AI scans |
+   | `DEEPINFRA_API_KEY` | optional, for AI scans and summaries |
 
 6. **Atlas network access:** allow the outbound IP ranges that Render shows for your service.
 
@@ -241,6 +252,7 @@ A free Render service sleeps after 15 minutes without visitors, and the next vis
 
 - **Imported links are a starting point, not proof.** `depends_on` describes the order in which services start. It does not prove that one service needs another while running, and it can miss links that do matter. Review every imported link: remove the ones that only matter at startup, correct hard or soft, and add what is missing. Imported services have the owner "unassigned" until you edit them.
 - **A scan can be wrong.** The AI sees only names, so it can miss a service, name one twice, or choose hard instead of soft. That is why you check the result first. Scanning a folder needs Chrome or Edge on a computer.
+- **A summary is advice, not proof.** The AI sees only the map. It cannot know which copies, caches or fallbacks you already have.
 - **GitHub scans have limits.** Only public repositories work, about 60 scans per hour (GitHub's limit without a login). In a large repository, at most 100 library lists and 150 code files are read, so some services may be missed. A branch name with a `/` in a link does not work.
 - **Some compose files are rejected.** js-yaml 5, the YAML parser Ripple uses, is strict about indentation. It rejects the OpenTelemetry Demo file linked above with "Line 732: deficient indentation", because a closing `]` is level with its key. js-yaml 4 accepts that file. Indenting the bracket fixes it.
 - **Links can still cross boxes** when services depend on each other in a circle, or after you drag a box.
