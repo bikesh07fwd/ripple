@@ -1,7 +1,12 @@
+import { getOverview } from '../services/overviewService.js';
 import * as projectService from '../services/projectService.js';
 
 export async function list(req, res) {
   res.json({ projects: await projectService.listProjects(req.userId) });
+}
+
+export async function overview(req, res) {
+  res.json({ projects: await getOverview(req.userId) });
 }
 
 export async function create(req, res) {
