@@ -13,6 +13,7 @@ Small teams often don't know which services depend on each other until something
 - **Scan a project:** pick a folder on your computer, or give the address of a public GitHub repository. AI finds its services and links.
 - **Import:** paste a `docker-compose.yml`. For both, you check a preview before anything is saved.
 - **Outage simulation:** click a service to see which others are down, degraded or unaffected, the owners affected, and the path the failure took.
+- **Search:** press Ctrl+K to open any project, or to take down any service in any project.
 - **Risk ranking:** Ripple simulates every service failing and ranks them by how much each one breaks.
 
 ![Import preview with a hard/soft conflict](docs/images/import.png)
@@ -22,6 +23,7 @@ Small teams often don't know which services depend on each other until something
 | Part | Tools |
 |---|---|
 | Client | React, Vite, React Router, React Flow (graph), dagre (layout) |
+| Interface | Plain CSS, Motion (animation), Radix UI (tabs, dialogs), cmdk (search), Sonner (messages), Lucide and Simple Icons |
 | Server | Node.js, Express, Mongoose, Zod, js-yaml, bcrypt, JSON Web Tokens, AI SDK with DeepInfra |
 | Database | MongoDB |
 | Tests | Vitest, Supertest, mongodb-memory-server-core, React Testing Library |
@@ -128,6 +130,7 @@ All paths start with `/api`. Everything except `/auth` needs the header `Authori
 |---|---|---|
 | POST | `/auth/register` | Create an account and get a token |
 | POST | `/auth/login` | Get a token, valid for 1 day |
+| GET | `/overview` | Get all your projects with their graphs and riskiest service |
 | GET | `/projects` | List your projects |
 | POST | `/projects` | Create a project |
 | GET | `/projects/:projectId` | Get a project with its services and dependencies |
@@ -178,8 +181,8 @@ cd server && npm test
 cd client && npm test
 ```
 
-- **Server (126 tests):** the impact engine, ranking, compose parser and AI scan (with a fake AI, so tests are free), plus every API route against a real MongoDB running in memory. Every project route is tested with another user's account and with no login.
-- **Client (43 tests):** scanning a folder or a GitHub repository, including that no secrets are sent, old replies arriving late, changes made in another tab, expired logins, and links that avoid other boxes.
+- **Server (128 tests):** the impact engine, ranking, compose parser and AI scan (with a fake AI, so tests are free), plus every API route against a real MongoDB running in memory. Every project route is tested with another user's account and with no login.
+- **Client (48 tests):** scanning a folder or a GitHub repository, including that no secrets are sent, old replies arriving late, changes made in another tab, expired logins, and links that avoid other boxes.
 
 The client tests also use the server's compose parser, so run `npm ci` in both folders first.
 
