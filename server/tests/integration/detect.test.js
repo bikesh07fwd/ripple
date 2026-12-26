@@ -1,8 +1,8 @@
-import { MockLanguageModelV4 } from 'ai/test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAiModel } from '../../src/config/aiModel.js';
-import { ScanResult } from '../../src/models/ScanResult.js';
+import { AiAnswer } from '../../src/models/AiAnswer.js';
 import { createProject, createService, createUser } from '../helpers/api.js';
+import { createFakeModel } from '../helpers/fakeAi.js';
 import { useTestDb } from '../helpers/testDb.js';
 
 // Tests use a fake AI, so they are free and always give the same answer.
@@ -20,17 +20,7 @@ const ANSWER = {
 };
 
 function fakeAi(text) {
-  const model = new MockLanguageModelV4({
-    doGenerate: async () => ({
-      content: [{ type: 'text', text }],
-      finishReason: { unified: 'stop', raw: undefined },
-      usage: {
-        inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
-        outputTokens: { total: 5, text: 5, reasoning: undefined },
-      },
-      warnings: [],
-    }),
-  });
+  const model = createFakeModel(text);
   getAiModel.mockReturnValue(model);
   return model;
 }
@@ -91,13 +81,13 @@ describe('detecting services with AI', () => {
     const model = fakeAi(JSON.stringify(ANSWER));
     const scan = { user: user.id, inputHash: 'other' };
     const twoDaysAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
-    await ScanResult.insertMany(Array(19).fill(scan));
-    await ScanResult.insertMany(Array(5).fill({ ...scan, createdAt: twoDaysAgo }));
+    await AiAnswer.insertMany(Array(19).fill(scan));
+    await AiAnswer.insertMany(Array(5).fill({ ...scan, createdAt: twoDaysAgo }));
 
     expect((await detect()).status).toBe(200); // number 20
     const response = await detect({ ...CLUES, project: 'other' });
     expect(response.status).toBe(429);
-    expect(response.body.error.code).toBe('SCAN_LIMIT');
+    expect(response.body.error.code).toBe('AI_LIMIT');
     expect(model.doGenerateCalls).toHaveLength(1);
   });
 

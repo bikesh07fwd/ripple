@@ -24,5 +24,7 @@ projectRoutes.post('/', validate(createProjectSchema), projectController.create)
 projectRoutes.get('/:projectId', projectController.get);
 projectRoutes.delete('/:projectId', projectController.remove);
 projectRoutes.get('/:projectId/risk-ranking', simulationController.getRiskRanking);
+// POST, because it can start a new AI request, which costs money.
+projectRoutes.post('/:projectId/summary', simulationController.createSummary);
 projectRoutes.use('/:projectId/services', serviceRoutes);
 projectRoutes.use('/:projectId/dependencies', dependencyRoutes);

@@ -5,14 +5,14 @@ import { Service } from '../models/Service.js';
 import { AppError } from '../utils/AppError.js';
 
 // Loads a project as plain objects, because the engine knows nothing about MongoDB.
-async function loadGraph(projectId) {
+export async function loadGraph(projectId) {
   const [services, dependencies] = await Promise.all([
     Service.find({ project: projectId }),
     Dependency.find({ project: projectId }),
   ]);
 
   return {
-    services: services.map(({ id, name, owner }) => ({ id, name, owner })),
+    services: services.map(({ id, name, owner, criticality }) => ({ id, name, owner, criticality })),
     dependencies: dependencies.map(({ source, target, type }) => ({
       source: source.toString(),
       target: target.toString(),
