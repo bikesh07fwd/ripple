@@ -19,6 +19,14 @@ Small teams often don't know which services depend on each other until something
 
 ![Import preview with a hard/soft conflict](docs/images/import.png)
 
+## How to use it
+
+1. **Create a project** for your app.
+2. **Add its services:** scan a GitHub repository or a folder, paste a compose file, or type them in.
+3. **Check the links:** hard or soft, and who owns each service.
+4. **Click a service** to simulate its outage, and see what breaks and why.
+5. **Plan the fix:** use the risk ranking and the AI summary to decide what to improve first.
+
 ## Tech stack
 
 | Part | Tools |
@@ -266,7 +274,16 @@ A free Render service sleeps after 15 minutes without visitors, and the next vis
 
 This project was built with AI tools:
 
-- **Claude Code** was used for planning and implementation.
-- **Code0** was used for tracing, review, debugging and finding missing tests.
+- **Claude Code** was used for planning, implementation, tests, and checking Code0's answers.
+- **Code0** (VS Code extension) was used to understand, review, debug and find missing tests in the working application.
 
-Code0's replies were not accepted as they were. Each claim was checked against the code or by running it, and some were wrong. For example, it found the real cause of links passing behind boxes, but its suggested fix would have made part of the graph unclickable. The details are in [CODE0_LOG.md](CODE0_LOG.md).
+### Four tasks done with Code0
+
+| Task | How Code0 helped | How it was verified | Outcome |
+|---|---|---|---|
+| **1. Understand:** trace one outage simulation from the click to MongoDB and back | Explained the whole path in 11 steps, with the possible errors | Line numbers compared with the code, and 11 real requests sent to a test server | One status code was wrong. The check also led to a bug that Code0 had missed: an old click's error could appear above a newer result. Fixed in `c5400ac` |
+| **2. Review:** impact engine and risk ranking | Found no wrong results, and pointed out repeated work in the ranking | All its inputs run through the real engine, plus an import with 20,000 links | Two of its examples were wrong. The slow case led to a limit of 1,000 links for each import, in `794373a` |
+| **3. Debug:** a link passed behind an unrelated box | Found the real cause: the route from dagre was calculated but not used | Its fix tried in Chrome, and 300 random graphs measured | Its quick fix was rejected, because it made part of a box unclickable. Links now follow dagre's route, in `3fd2de8` |
+| **4. Test:** find the 5 riskiest untested behaviours | Found two real gaps: a page crash, and a missing login page after a 401 | Four of the five reproduced in Chrome, and the fifth checked by breaking the code | Fixed in `1f6ef47` and `d03a695`, with tests. One more test added in `3efc1d1`. The other two needed no change |
+
+Code0's replies were not accepted as they were, and some claims were wrong. [CODE0_LOG.md](CODE0_LOG.md) has the full record: what was asked, what was right, what was wrong, and who checked it.
