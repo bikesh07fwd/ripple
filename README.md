@@ -277,6 +277,20 @@ This project was built with AI tools:
 - **Claude Code** was used for planning, implementation, tests, and checking Code0's answers.
 - **Code0** (VS Code extension) was used to understand, review, debug and find missing tests in the working application.
 
+### What I decided
+
+AI tools wrote the code. The problem, the rules and the main choices came from me:
+
+| Decision | Why it matters |
+|---|---|
+| **Two link types, hard and soft, with 4 impact rules** | A failed cache and a failed database are not the same outage. The rules were fixed before any code was written |
+| **A worse status is processed again** | A service that is degraded first and goes down later must also update everything after it. A normal search that visits each service once gets this wrong |
+| **Cycles are allowed** | Real systems have them, so the engine must handle them and still stop |
+| **The impact engine is plain functions, without Express or MongoDB** | It can be tested without a server or a database. Its tests were written before the engine |
+| **Preview before every import, and the project's own link type wins** | An import never silently changes something that the user has corrected |
+| **AI instead of a growing list of rules for scans** | A fixed list always misses the next product. The list is now only the fallback |
+| **Lowest possible AI cost** | "Thinking" is off, answers are saved, and prompts are short. A summary costs about $0.0003 |
+
 ### Four tasks done with Code0
 
 | Task | How Code0 helped | How it was verified | Outcome |
