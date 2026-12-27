@@ -1,10 +1,8 @@
 # Code0 log
 
-> **DRAFT.** Replace every `[BIKESH TO FILL]` with a check you really did, or delete that line. Then remove this note.
-
 Four activities done with Code0 on the finished app (commit `4ddf9ea`). The prompts were drafted with Claude Code. Each one told Code0 not to change any code.
 
-"Checked by Claude Code" means that Claude Code read the code, ran it, or tested it in Chrome. Those are not my own checks.
+"Checked by Claude Code" means that Claude Code read the code, ran it, or tested it in Chrome. Those are not my own checks. What I found by using the app myself is at the end.
 
 ---
 
@@ -26,8 +24,6 @@ Four activities done with Code0 on the finished app (commit `4ddf9ea`). The prom
 - It missed the 400 for a badly encoded URL.
 
 **Checked by Claude Code:** Compared every line number with the code, and sent 11 real requests to a test server to see the status codes. Later reproduced the old-click error in Chrome.
-
-**My own check:** [BIKESH TO FILL]
 
 **Outcome:** Checking this answer led to a bug that Code0 had not noticed: an old click's error could appear above a newer result. Fixed in `c5400ac`, with a test. The 400/404 difference was left as it is.
 
@@ -51,8 +47,6 @@ Four activities done with Code0 on the finished app (commit `4ddf9ea`). The prom
 
 **Checked by Claude Code:** Ran all of its inputs through the real engine in both link orders, and counted the operations. Also imported a 5.6 KB file that uses YAML aliases to create 20,000 links. Each ranking then took about 1 second, and another request had to wait up to 939 ms.
 
-**My own check:** [BIKESH TO FILL]
-
 **Outcome:** An import is now limited to 1,000 links, in `794373a`, with a test. The link map is still rebuilt each time, because the gain is too small to notice in a normal project (38 ms to 29 ms).
 
 ---
@@ -74,8 +68,6 @@ Four activities done with Code0 on the finished app (commit `4ddf9ea`). The prom
 - Using dagre's points exactly as given creates new overlaps. Only the middle points should be used.
 
 **Checked by Claude Code:** Tried the fix in Chrome on a copy of the client. Also measured 300 random graphs: 265 had at least one link behind an unrelated box.
-
-**My own check:** [BIKESH TO FILL]
 
 **Outcome:** Code0's fix was rejected, but its diagnosis was used. Links now follow dagre's middle points, in `3fd2de8`, with tests. There were no overlaps in 300 random graphs without cycles. A link that goes backwards in a cycle can still cross a box.
 
@@ -104,12 +96,23 @@ Four activities done with Code0 on the finished app (commit `4ddf9ea`). The prom
 
 **Checked by Claude Code:** Reproduced 1 to 4 in Chrome. For 5, removed the self-link check in a copy, and an existing test failed.
 
-**My own check:** [BIKESH TO FILL]
-
 **Outcome:** 1 was fixed in `1f6ef47` and 4 in `d03a695`, each with a test that failed before the fix. A test for 3 was added in `3efc1d1`. 2 and 5 needed no change.
 
 ---
 
-## What I learned
+## What I found by using the app myself
 
-[BIKESH TO FILL]
+These are not Code0 results. I used the app with my own projects, and reported these problems. Each one was then fixed with Claude Code.
+
+| What I saw | What changed |
+|---|---|
+| A new project was empty and did not explain what to do | It now shows three ways to add services |
+| A scan of my Node.js project found only one service | Fixed rules were replaced by an AI scan, with the rules as a fallback |
+| The map of a project with 34 services was one long, unreadable column | Large groups are now shown as a grid |
+| The AI summary used more tokens than needed | A shorter prompt and answer use about half |
+
+## What the four activities showed
+
+- Code0 was good at explaining code and finding causes: the full request path in 1, and the unused route in 3.
+- Its details were less reliable. All four answers had at least one wrong claim, so each one was tested before anything was changed.
+- Checking its answers was useful in itself. It led to two problems that Code0 had missed: the old-click error in 1, and the slow import in 2.
